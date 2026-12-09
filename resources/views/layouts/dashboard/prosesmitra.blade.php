@@ -19,7 +19,7 @@
 <div class="flex min-h-screen bg-gray-50" x-data="prosesMitraComponent()" x-init="init()">
     
     {{-- Content --}}
-    <div class="flex-1 ml-0 md:ml-52 lg:ml-64 xl:ml-64">
+    <div class="flex-1 ml-0 md:ml-52 lg:ml-64 xl:ml-64 mb-14">
         {{-- Header with Background --}}
         <div class="relative h-40 md:h-48 lg:h-56 overflow-hidden"
              style="background-image: url('https://images.unsplash.com/photo-1497366216548-37526070297c?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80'); background-size: cover; background-position: center top;">

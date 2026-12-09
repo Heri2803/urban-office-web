@@ -34,11 +34,11 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm text-gray-600 mb-1">Total Revenue</p>
-                    <h3 class="text-xl md:text-2xl font-bold text-gray-800">Rp 245.8M</h3>
-                    <p class="text-xs text-green-600 mt-1">+12.5% vs last month</p>
+                    <h3 class="text-base md:text-lg font-bold text-gray-800">Rp {{ number_format($summary['totalRevenue'] ?? 0, 0, ',', '.') }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">Transaksi Lunas</p>
                 </div>
-                <div class="bg-blue-100 p-3 rounded-lg">
-                    <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="bg-blue-100 p-2.5 rounded-lg">
+                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
@@ -48,12 +48,12 @@
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm text-gray-600 mb-1">Total Share to Mitra</p>
-                    <h3 class="text-xl md:text-2xl font-bold text-gray-800">Rp 171.2M</h3>
-                    <p class="text-xs text-gray-500 mt-1">69.7% of total revenue</p>
+                    <p class="text-sm text-gray-600 mb-1">Total Share Mitra</p>
+                    <h3 class="text-base md:text-lg font-bold text-green-600">Rp {{ number_format($summary['totalMitraShare'] ?? 0, 0, ',', '.') }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">Hak Seluruh Mitra</p>
                 </div>
-                <div class="bg-green-100 p-3 rounded-lg">
-                    <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="bg-green-100 p-2.5 rounded-lg">
+                    <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                 </div>
@@ -63,13 +63,13 @@
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm text-gray-600 mb-1">Pending Settlement</p>
-                    <h3 class="text-xl md:text-2xl font-bold text-orange-600">Rp 45.5M</h3>
-                    <p class="text-xs text-gray-500 mt-1">5 mitra pending</p>
+                    <p class="text-sm text-gray-600 mb-1">Total Share Urban Office</p>
+                    <h3 class="text-base md:text-lg font-bold text-orange-600">Rp {{ number_format($summary['totalCompanyShare'] ?? 0, 0, ',', '.') }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">Hak Pengelola Pusat</p>
                 </div>
-                <div class="bg-orange-100 p-3 rounded-lg">
-                    <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <div class="bg-orange-100 p-2.5 rounded-lg">
+                    <svg class="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                     </svg>
                 </div>
             </div>
@@ -78,12 +78,12 @@
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm text-gray-600 mb-1">Settled This Month</p>
-                    <h3 class="text-xl md:text-2xl font-bold text-green-600">Rp 125.7M</h3>
-                    <p class="text-xs text-gray-500 mt-1">12 settlements completed</p>
+                    <p class="text-sm text-gray-600 mb-1">Total Transaksi</p>
+                    <h3 class="text-base md:text-lg font-bold text-gray-800">{{ number_format($summary['totalTransactions'] ?? 0, 0, ',', '.') }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">Jumlah Transaksi Lunas</p>
                 </div>
-                <div class="bg-green-100 p-3 rounded-lg">
-                    <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="bg-amber-100 p-2.5 rounded-lg">
+                    <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
@@ -156,195 +156,71 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200">
-                    <!-- Row 1 -->
+                    @forelse($revenueShares ?? [] as $share)
                     <tr class="hover:bg-gray-50 transition">
                         <td class="px-4 py-4">
                             <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                         </td>
                         <td class="px-4 py-4">
                             <div class="flex items-center">
-                                <div class="flex-shrink-0 h-10 w-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                                    <span class="text-blue-600 font-semibold text-sm">PW</span>
+                                <div class="flex-shrink-0 h-10 w-10 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600">
+                                    {{ strtoupper(substr($share['name'], 0, 2)) }}
                                 </div>
                                 <div class="ml-3">
-                                    <p class="text-sm font-medium text-gray-900">PT Workspace Indonesia</p>
-                                    <p class="text-xs text-gray-500">3 Cabang</p>
+                                    <p class="text-sm font-medium text-gray-900">{{ $share['name'] }}</p>
+                                    <p class="text-xs text-gray-500">{{ $share['branches_count'] }} Cabang ({{ $share['branches_list'] }})</p>
                                 </div>
                             </div>
                         </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden md:table-cell">Oktober 2025</td>
+                        <td class="px-4 py-4 text-sm text-gray-900 hidden md:table-cell">Semua Periode</td>
                         <td class="px-4 py-4">
-                            <p class="text-sm font-semibold text-gray-900">Rp 85.500.000</p>
-                            <p class="text-xs text-gray-500">245 transaksi</p>
+                            <p class="text-sm font-semibold text-gray-900">Rp {{ number_format($share['total_revenue'], 0, ',', '.') }}</p>
+                            <p class="text-xs text-gray-500">{{ $share['total_transactions'] }} transaksi</p>
                         </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden lg:table-cell">70%</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-bold text-blue-600">Rp 59.850.000</p>
-                        </td>
-                        <td class="px-4 py-4">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                                Pending
-                            </span>
+                        <td class="px-4 py-4 text-sm text-gray-900 hidden lg:table-cell">
+                            <span class="font-bold text-green-600">{{ $share['revenue_share_pct'] }}%</span> (Mitra)<br>
+                            <span class="text-xs text-gray-500">{{ $share['company_share_pct'] }}% (Urban)</span>
                         </td>
                         <td class="px-4 py-4">
-                            <div class="flex items-center gap-2">
-                                <button onclick="viewDetail(1)" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                                    Detail
-                                </button>
-                                <button onclick="processPayment(1)" class="text-green-600 hover:text-green-800 text-sm font-medium">
-                                    Pay
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- Row 2 -->
-                    <tr class="hover:bg-gray-50 transition">
-                        <td class="px-4 py-4">
-                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                        </td>
-                        <td class="px-4 py-4">
-                            <div class="flex items-center">
-                                <div class="flex-shrink-0 h-10 w-10 bg-green-100 rounded-lg flex items-center justify-center">
-                                    <span class="text-green-600 font-semibold text-sm">RK</span>
-                                </div>
-                                <div class="ml-3">
-                                    <p class="text-sm font-medium text-gray-900">CV Ruang Kerja</p>
-                                    <p class="text-xs text-gray-500">2 Cabang</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden md:table-cell">Oktober 2025</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-semibold text-gray-900">Rp 62.300.000</p>
-                            <p class="text-xs text-gray-500">178 transaksi</p>
-                        </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden lg:table-cell">65%</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-bold text-blue-600">Rp 40.495.000</p>
+                            <p class="text-sm font-bold text-green-600">Rp {{ number_format($share['mitra_share_amount'], 0, ',', '.') }}</p>
+                            <p class="text-xs text-orange-600 font-semibold">Rp {{ number_format($share['company_share_amount'], 0, ',', '.') }}</p>
                         </td>
                         <td class="px-4 py-4">
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                Paid
+                                Calculated
                             </span>
                         </td>
                         <td class="px-4 py-4">
                             <div class="flex items-center gap-2">
-                                <button onclick="viewDetail(2)" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                                    Detail
+                                <button onclick="openEditRekeningModal({{ json_encode($share) }})" class="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                                    <span>✏️</span> Edit Rekening
                                 </button>
-                                <button onclick="viewProof(2)" class="text-gray-600 hover:text-gray-800 text-sm font-medium">
-                                    Bukti
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- Row 3 -->
-                    <tr class="hover:bg-gray-50 transition">
-                        <td class="px-4 py-4">
-                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                        </td>
-                        <td class="px-4 py-4">
-                            <div class="flex items-center">
-                                <div class="flex-shrink-0 h-10 w-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                                    <span class="text-purple-600 font-semibold text-sm">OH</span>
-                                </div>
-                                <div class="ml-3">
-                                    <p class="text-sm font-medium text-gray-900">PT Office Hub</p>
-                                    <p class="text-xs text-gray-500">1 Cabang</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden md:table-cell">Oktober 2025</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-semibold text-gray-900">Rp 45.200.000</p>
-                            <p class="text-xs text-gray-500">132 transaksi</p>
-                        </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden lg:table-cell">68%</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-bold text-blue-600">Rp 30.736.000</p>
-                        </td>
-                        <td class="px-4 py-4">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                Overdue
-                            </span>
-                        </td>
-                        <td class="px-4 py-4">
-                            <div class="flex items-center gap-2">
-                                <button onclick="viewDetail(3)" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                                    Detail
-                                </button>
-                                <button onclick="processPayment(3)" class="text-red-600 hover:text-red-800 text-sm font-medium">
-                                    Pay Now
+                                <button onclick="openDetailModal({{ json_encode($share) }})" class="px-2.5 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-xs font-semibold transition flex items-center gap-1" title="Detail Rincian">
+                                    <span>👁️</span> Detail
                                 </button>
                             </div>
                         </td>
                     </tr>
-
-                    <!-- Row 4 -->
-                    <tr class="hover:bg-gray-50 transition">
-                        <td class="px-4 py-4">
-                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-                        </td>
-                        <td class="px-4 py-4">
-                            <div class="flex items-center">
-                                <div class="flex-shrink-0 h-10 w-10 bg-yellow-100 rounded-lg flex items-center justify-center">
-                                    <span class="text-yellow-600 font-semibold text-sm">SC</span>
-                                </div>
-                                <div class="ml-3">
-                                    <p class="text-sm font-medium text-gray-900">PT Smart Co-working</p>
-                                    <p class="text-xs text-gray-500">4 Cabang</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden md:table-cell">Oktober 2025</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-semibold text-gray-900">Rp 52.800.000</p>
-                            <p class="text-xs text-gray-500">189 transaksi</p>
-                        </td>
-                        <td class="px-4 py-4 text-sm text-gray-900 hidden lg:table-cell">72%</td>
-                        <td class="px-4 py-4">
-                            <p class="text-sm font-bold text-blue-600">Rp 38.016.000</p>
-                        </td>
-                        <td class="px-4 py-4">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                                Pending
-                            </span>
-                        </td>
-                        <td class="px-4 py-4">
-                            <div class="flex items-center gap-2">
-                                <button onclick="viewDetail(4)" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                                    Detail
-                                </button>
-                                <button onclick="processPayment(4)" class="text-green-600 hover:text-green-800 text-sm font-medium">
-                                    Pay
-                                </button>
-                            </div>
-                        </td>
+                    @empty
+                    <tr>
+                        <td colspan="8" class="text-center py-8 text-sm text-gray-500">Belum ada data Mitra / Transaksi.</td>
                     </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
 
-        <!-- Pagination -->
+        <!-- Dynamic Pagination -->
         <div class="bg-white px-4 py-3 border-t border-gray-200 sm:px-6">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div class="text-sm text-gray-700">
-                    Showing <span class="font-medium">1</span> to <span class="font-medium">4</span> of{' '}
-                    <span class="font-medium">12</span> results
+                    Menampilkan <span class="font-semibold text-gray-900">{{ $revenueShares->firstItem() ?? ($revenueShares->count() > 0 ? 1 : 0) }}</span> sampai <span class="font-semibold text-gray-900">{{ $revenueShares->lastItem() ?? $revenueShares->count() }}</span> dari <span class="font-semibold text-gray-900">{{ $revenueShares->total() }}</span> Mitra
                 </div>
-                <div class="flex items-center gap-2">
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50" disabled>
-                        Previous
-                    </button>
-                    <button class="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg">1</button>
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">2</button>
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">3</button>
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
-                        Next
-                    </button>
-                </div>
+                @if($revenueShares->hasPages())
+                    <div class="flex items-center gap-1">
+                        {{ $revenueShares->links() }}
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -365,6 +241,68 @@
                 </button>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Edit Bank Account & Revenue Share Modal -->
+<div id="editRekeningModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl">
+        <div class="flex items-center justify-between pb-4 border-b border-gray-200">
+            <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                <span>🏦</span> Edit Data Rekening & Bagi Hasil
+            </h3>
+            <button onclick="closeEditRekeningModal()" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form id="editRekeningForm" method="POST" action="" class="space-y-4 mt-4">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="nama_lengkap_ktp" id="edit_nama_lengkap_ktp">
+            <input type="hidden" name="alamat_email" id="edit_alamat_email">
+            <input type="hidden" name="status" id="edit_status" value="active">
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Nama Mitra</label>
+                <input type="text" id="display_mitra_name" class="w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-lg text-sm font-bold text-gray-700" readonly>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Nama Bank</label>
+                    <input type="text" name="bank_name" id="edit_bank_name" required placeholder="BCA / Mandiri / BNI" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Nomor Rekening</label>
+                    <input type="text" name="bank_account_number" id="edit_bank_account_number" required placeholder="1234567890" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Atas Nama Rekening</label>
+                <input type="text" name="bank_account_holder" id="edit_bank_account_holder" required placeholder="Nama pemilik rekening" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Persentase Bagi Hasil Mitra (%)</label>
+                <div class="flex items-center gap-2">
+                    <input type="number" min="0" max="100" name="revenue_share" id="edit_revenue_share" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold text-green-600 focus:ring-2 focus:ring-blue-500">
+                    <span class="text-xs text-gray-500 font-medium">% Hak Mitra</span>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-gray-200 flex justify-end gap-3">
+                <button type="button" onclick="closeEditRekeningModal()" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition">
+                    Batal
+                </button>
+                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+                    Simpan Perubahan
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -449,176 +387,90 @@
 
 <!-- Detail Modal -->
 <div id="detailModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
         <div class="p-6">
-            <div class="flex items-center justify-between mb-6">
-                <h3 class="text-lg font-bold text-gray-900">Revenue Share Details</h3>
-                <button onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600">
+            <div class="flex items-center justify-between mb-6 pb-3 border-b border-gray-200">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-900">Rincian Laporan Bagi Hasil (Revenue Share)</h3>
+                    <p class="text-xs text-gray-500 mt-0.5" id="detail_mitra_email">mitra@company.com</p>
+                </div>
+                <button onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
             </div>
 
-            <!-- Mitra Info -->
-            <div class="bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg p-6 text-black mb-6">
-                <div class="flex items-center justify-between">
+            <!-- Mitra Info Card -->
+            <div class="bg-gradient-to-r from-orange-600 via-amber-500 to-yellow-500 rounded-xl p-6 text-white mb-6 shadow-md">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h4 class="text-2xl font-bold mb-1">PT Workspace Indonesia</h4>
-                        <p class="text-blue-100">Periode: Oktober 2025</p>
+                        <span class="text-xs text-orange-100 uppercase font-semibold tracking-wider">Mitra Terdaftar</span>
+                        <h4 class="text-2xl font-extrabold mt-0.5 text-white" id="detail_mitra_name">PT Workspace Indonesia</h4>
+                        <p class="text-xs text-orange-50 mt-1 flex items-center gap-2">
+                            <span>🏦 Settlement Bank:</span>
+                            <strong id="detail_bank_info" class="text-white">BCA - 1234567890</strong>
+                        </p>
                     </div>
-                    <div class="text-right">
-                        <p class="text-sm text-blue-100 mb-1">Amount to Pay</p>
-                        <p class="text-3xl font-bold">Rp 59.8M</p>
+                    <div class="text-left sm:text-right bg-black/20 p-3.5 rounded-xl border border-white/30 backdrop-blur-sm">
+                        <p class="text-xs text-amber-100 mb-0.5 font-semibold">Amount to Pay (Hak Mitra)</p>
+                        <p class="text-2xl md:text-3xl font-extrabold text-white drop-shadow-sm" id="detail_mitra_share_amount">Rp 0</p>
+                        <p class="text-[11px] text-amber-100 mt-0.5 font-medium" id="detail_mitra_share_pct">Share: 70% Mitra | 30% Urban Office</p>
                     </div>
                 </div>
             </div>
 
             <!-- Revenue Breakdown by Branch -->
             <div class="mb-6">
-                <h4 class="text-sm font-semibold text-gray-900 mb-3">Revenue by Branch</h4>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="bg-white border border-gray-200 rounded-lg p-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-sm text-gray-600">Surabaya - Gubeng</span>
-                            <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">Active</span>
-                        </div>
-                        <p class="text-xl font-bold text-gray-900 mb-1">Rp 35.2M</p>
-                        <p class="text-xs text-gray-500">142 transactions</p>
-                        <div class="mt-2 w-full bg-gray-200 rounded-full h-2">
-                            <div class="bg-blue-600 h-2 rounded-full" style="width: 45%"></div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white border border-gray-200 rounded-lg p-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-sm text-gray-600">Surabaya - HR Muhammad</span>
-                            <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">Active</span>
-                        </div>
-                        <p class="text-xl font-bold text-gray-900 mb-1">Rp 28.6M</p>
-                        <p class="text-xs text-gray-500">98 transactions</p>
-                        <div class="mt-2 w-full bg-gray-200 rounded-full h-2">
-                            <div class="bg-blue-600 h-2 rounded-full" style="width: 35%"></div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white border border-gray-200 rounded-lg p-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-sm text-gray-600">Sidoarjo - Delta</span>
-                            <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">Active</span>
-                        </div>
-                        <p class="text-xl font-bold text-gray-900 mb-1">Rp 21.7M</p>
-                        <p class="text-xs text-gray-500">76 transactions</p>
-                        <div class="mt-2 w-full bg-gray-200 rounded-full h-2">
-                            <div class="bg-blue-600 h-2 rounded-full" style="width: 20%"></div>
-                        </div>
-                    </div>
+                <h4 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
+                    <span>🏢</span> Pendapatan per Cabang (Revenue by Branch)
+                </h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3" id="detail_branch_container">
+                    {{-- Dynamically populated via JS --}}
                 </div>
             </div>
 
             <!-- Revenue by Service Type -->
             <div class="mb-6">
-                <h4 class="text-sm font-semibold text-gray-900 mb-3">Revenue by Service Type</h4>
-                <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                <h4 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
+                    <span>🏨</span> Pendapatan per Tipe Layanan (Revenue by Service Type)
+                </h4>
+                <div class="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm">
                     <table class="w-full text-sm">
-                        <thead class="bg-gray-50">
+                        <thead class="bg-gray-50 border-b border-gray-200">
                             <tr>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-600 uppercase">Service</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-600 uppercase">Transactions</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-600 uppercase">Revenue</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-600 uppercase">Share (70%)</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Tipe Layanan</th>
+                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Transaksi</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Total Revenue</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-green-600 uppercase">Hak Mitra</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200">
-                            <tr>
-                                <td class="px-4 py-3 text-gray-900">Meeting Room</td>
-                                <td class="px-4 py-3 text-gray-600">98</td>
-                                <td class="px-4 py-3 font-medium text-gray-900">Rp 28.500.000</td>
-                                <td class="px-4 py-3 font-semibold text-blue-600">Rp 19.950.000</td>
-                            </tr>
-                            <tr>
-                                <td class="px-4 py-3 text-gray-900">Private Office</td>
-                                <td class="px-4 py-3 text-gray-600">45</td>
-                                <td class="px-4 py-3 font-medium text-gray-900">Rp 22.800.000</td>
-                                <td class="px-4 py-3 font-semibold text-blue-600">Rp 15.960.000</td>
-                            </tr>
-                            <tr>
-                                <td class="px-4 py-3 text-gray-900">Coworking Space</td>
-                                <td class="px-4 py-3 text-gray-600">67</td>
-                                <td class="px-4 py-3 font-medium text-gray-900">Rp 18.200.000</td>
-                                <td class="px-4 py-3 font-semibold text-blue-600">Rp 12.740.000</td>
-                            </tr>
-                            <tr>
-                                <td class="px-4 py-3 text-gray-900">Sharing Room</td>
-                                <td class="px-4 py-3 text-gray-600">23</td>
-                                <td class="px-4 py-3 font-medium text-gray-900">Rp 9.500.000</td>
-                                <td class="px-4 py-3 font-semibold text-blue-600">Rp 6.650.000</td>
-                            </tr>
-                            <tr>
-                                <td class="px-4 py-3 text-gray-900">Virtual Office</td>
-                                <td class="px-4 py-3 text-gray-600">8</td>
-                                <td class="px-4 py-3 font-medium text-gray-900">Rp 4.200.000</td>
-                                <td class="px-4 py-3 font-semibold text-blue-600">Rp 2.940.000</td>
-                            </tr>
-                            <tr>
-                                <td class="px-4 py-3 text-gray-900">Event Space</td>
-                                <td class="px-4 py-3 text-gray-600">4</td>
-                                <td class="px-4 py-3 font-medium text-gray-900">Rp 2.300.000</td>
-                                <td class="px-4 py-3 font-semibold text-blue-600">Rp 1.610.000</td>
-                            </tr>
-                            <tr class="bg-gray-50 font-semibold">
-                                <td class="px-4 py-3 text-gray-900">TOTAL</td>
-                                <td class="px-4 py-3 text-gray-900">245</td>
-                                <td class="px-4 py-3 text-gray-900">Rp 85.500.000</td>
-                                <td class="px-4 py-3 text-blue-600">Rp 59.850.000</td>
-                            </tr>
+                        <tbody class="divide-y divide-gray-200" id="detail_service_body">
+                            {{-- Dynamically populated via JS --}}
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- Calculation Details -->
-            <div class="mb-6">
-                <h4 class="text-sm font-semibold text-gray-900 mb-3">Calculation Details</h4>
-                <div class="bg-gray-50 rounded-lg p-4 space-y-2">
-                    <div class="flex justify-between text-sm">
-                        <span class="text-gray-600">Total Revenue (All Branches)</span>
-                        <span class="font-medium text-gray-900">Rp 85.500.000</span>
-                    </div>
-                    <div class="flex justify-between text-sm">
-                        <span class="text-gray-600">Platform Fee (30%)</span>
-                        <span class="font-medium text-red-600">- Rp 25.650.000</span>
-                    </div>
-                    <div class="border-t border-gray-300 pt-2 mt-2"></div>
-                    <div class="flex justify-between text-base">
-                        <span class="font-semibold text-gray-900">Mitra Share (70%)</span>
-                        <span class="font-bold text-blue-600 text-lg">Rp 59.850.000</span>
-                    </div>
+            <!-- Summary Table Details -->
+            <div class="mb-6 bg-gray-50 rounded-lg p-4 border border-gray-200 space-y-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-600 font-medium">Total Omset Kotor (Gross Revenue):</span>
+                    <span class="font-bold text-gray-900" id="detail_summary_gross">Rp 0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600 font-medium">Hak Pengelola Central (Urban Office):</span>
+                    <span class="font-bold text-orange-600" id="detail_summary_company">Rp 0</span>
+                </div>
+                <div class="border-t border-gray-300 pt-2 flex justify-between text-base">
+                    <span class="font-bold text-gray-900">Total Hak Mitra (Net Amount to Pay):</span>
+                    <span class="font-extrabold text-green-600 text-lg" id="detail_summary_mitra">Rp 0</span>
                 </div>
             </div>
 
-            <!-- Payment History (if exists) -->
-            <div>
-                <h4 class="text-sm font-semibold text-gray-900 mb-3">Payment History</h4>
-                <div class="bg-white border border-gray-200 rounded-lg divide-y divide-gray-200">
-                    <div class="p-4 text-center text-sm text-gray-500">
-                        No payment history yet for this period
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-6 flex gap-3">
-                <button onclick="closeDetailModal()" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
-                    Close
-                </button>
-                <button onclick="printReport()" class="flex-1 px-4 py-2 bg-gray-600 text-white rounded-lg text-sm font-medium hover:bg-gray-700 transition">
-                    <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                    </svg>
-                    Print Report
-                </button>
-                <button onclick="processPaymentFromDetail()" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition">
-                    Process Payment
+            <div class="flex justify-end pt-2">
+                <button onclick="closeDetailModal()" class="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-sm font-semibold transition">
+                    Tutup
                 </button>
             </div>
         </div>
@@ -644,6 +496,24 @@
 </div>
 
 <script>
+// Edit Rekening Modal Functions
+function openEditRekeningModal(shareData) {
+    document.getElementById('edit_nama_lengkap_ktp').value = shareData.name || '';
+    document.getElementById('edit_alamat_email').value = shareData.email || '';
+    document.getElementById('display_mitra_name').value = shareData.name || '';
+    document.getElementById('edit_bank_name').value = shareData.bank_name !== '-' ? shareData.bank_name : '';
+    document.getElementById('edit_bank_account_number').value = shareData.bank_account_number !== '-' ? shareData.bank_account_number : '';
+    document.getElementById('edit_bank_account_holder').value = shareData.bank_account_holder !== '-' ? shareData.bank_account_holder : '';
+    document.getElementById('edit_revenue_share').value = shareData.revenue_share_pct || 70;
+    
+    document.getElementById('editRekeningForm').action = '/superadmin/mitra/' + shareData.id;
+    document.getElementById('editRekeningModal').classList.remove('hidden');
+}
+
+function closeEditRekeningModal() {
+    document.getElementById('editRekeningModal').classList.add('hidden');
+}
+
 // Modal Functions
 function openSettlementModal() {
     document.getElementById('paymentModal').classList.remove('hidden');
@@ -655,6 +525,61 @@ function closePaymentModal() {
 
 function processPayment(id) {
     openSettlementModal();
+}
+
+function openDetailModal(shareData) {
+    if (!shareData) return;
+    
+    document.getElementById('detail_mitra_name').textContent = shareData.name || 'Tanpa Nama';
+    document.getElementById('detail_mitra_email').textContent = 'Email: ' + (shareData.email || '-');
+    document.getElementById('detail_bank_info').textContent = (shareData.bank_name || '-') + ' - ' + (shareData.bank_account_number || '-') + ' a.n ' + (shareData.bank_account_holder || '-');
+    
+    const formatRp = (num) => 'Rp ' + new Intl.NumberFormat('id-ID').format(num || 0);
+
+    document.getElementById('detail_mitra_share_amount').textContent = formatRp(shareData.mitra_share_amount);
+    document.getElementById('detail_mitra_share_pct').textContent = 'Share: ' + (shareData.revenue_share_pct || 70) + '% Mitra | ' + (shareData.company_share_pct || 30) + '% Urban Office';
+
+    document.getElementById('detail_summary_gross').textContent = formatRp(shareData.total_revenue);
+    document.getElementById('detail_summary_company').textContent = formatRp(shareData.company_share_amount);
+    document.getElementById('detail_summary_mitra').textContent = formatRp(shareData.mitra_share_amount);
+
+    // Populate Branch Breakdown
+    const branchContainer = document.getElementById('detail_branch_container');
+    if (shareData.branch_breakdown && shareData.branch_breakdown.length > 0) {
+        branchContainer.innerHTML = shareData.branch_breakdown.map(b => `
+            <div class="bg-white border border-gray-200 rounded-lg p-3.5 shadow-sm">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-gray-800 truncate">${b.name}</span>
+                    <span class="text-[10px] bg-green-100 text-green-800 px-2 py-0.5 rounded font-semibold">${b.status}</span>
+                </div>
+                <p class="text-sm font-extrabold text-gray-900">${formatRp(b.revenue)}</p>
+                <p class="text-[11px] text-gray-500 mt-0.5">${b.transactions} transaksi lunas</p>
+            </div>
+        `).join('');
+    } else {
+        branchContainer.innerHTML = `<div class="col-span-3 bg-gray-50 p-3 rounded text-xs text-gray-500 text-center">Belum ada data cabang aktif.</div>`;
+    }
+
+    // Populate Service Breakdown
+    const serviceBody = document.getElementById('detail_service_body');
+    if (shareData.service_breakdown && shareData.service_breakdown.length > 0) {
+        serviceBody.innerHTML = shareData.service_breakdown.map(s => `
+            <tr class="hover:bg-gray-50 transition">
+                <td class="px-4 py-2.5 text-xs font-semibold text-gray-900">${s.service}</td>
+                <td class="px-4 py-2.5 text-xs text-center text-gray-600">${s.transactions}</td>
+                <td class="px-4 py-2.5 text-xs text-right font-medium text-gray-900">${formatRp(s.revenue)}</td>
+                <td class="px-4 py-2.5 text-xs text-right font-bold text-green-600">${formatRp(s.share)}</td>
+            </tr>
+        `).join('');
+    } else {
+        serviceBody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-xs text-gray-500">Belum ada rincian transaksi per layanan.</td></tr>`;
+    }
+
+    document.getElementById('detailModal').classList.remove('hidden');
+}
+
+function closeDetailModal() {
+    document.getElementById('detailModal').classList.add('hidden');
 }
 
 function viewDetail(id) {
@@ -712,7 +637,40 @@ function clearSelection() {
 
 // Export Functions
 function exportReport() {
-    showToast('Success', 'Generating revenue share report...', 'success');
+    const rawData = @json($revenueShares ?? []);
+    if (!rawData || rawData.length === 0) {
+        showToast('Info', 'Tidak ada data Laporan Revenue Share untuk diexport.', 'info');
+        return;
+    }
+
+    const headers = ['ID Mitra', 'Nama Mitra', 'Daftar Cabang', 'Total Transaksi', 'Total Revenue (Rp)', 'Share Mitra (%)', 'Hak Mitra (Rp)', 'Share Urban (%)', 'Hak Urban (Rp)', 'Nama Bank', 'No Rekening', 'Atas Nama'];
+
+    const rows = rawData.map(m => [
+        m.id,
+        `"${String(m.name || '').replace(/"/g, '""')}"`,
+        `"${String(m.branches_list || '').replace(/"/g, '""')}"`,
+        m.total_transactions || 0,
+        m.total_revenue || 0,
+        m.revenue_share_pct || 70,
+        m.mitra_share_amount || 0,
+        m.company_share_pct || 30,
+        m.company_share_amount || 0,
+        `"${String(m.bank_name || '').replace(/"/g, '""')}"`,
+        `"${String(m.bank_account_number || '').replace(/"/g, '""')}"`,
+        `"${String(m.bank_account_holder || '').replace(/"/g, '""')}"`
+    ]);
+
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Laporan_Revenue_Share_Mitra_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast('Success', 'Laporan Revenue Share berhasil diexport ke Excel!', 'success');
 }
 
 function printReport() {

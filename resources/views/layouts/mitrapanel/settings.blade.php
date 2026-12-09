@@ -434,7 +434,7 @@ function settingsData() {
             try {
                 console.log('🔄 Loading profile data...');
                 
-                const response = await fetch('/settings/profile-data');
+                const response = await fetch('/mitrapanel/settings/profile-data');
                 const data = await response.json();
                 
                 if (data.success) {
@@ -537,7 +537,7 @@ function settingsData() {
                     formDataToSend.append('photo', this.formData.photo);
                 }
 
-                const response = await fetch('/settings/profile-update', {
+                const response = await fetch('/mitrapanel/settings/profile-update', {
                     method: 'POST',
                     body: formDataToSend,
                     headers: {
@@ -618,7 +618,7 @@ function settingsData() {
                 this.passwordLoading = true;
                 console.log('🔄 Mengirim request update password...');
 
-                const response = await fetch('/settings/password-update', {
+                const response = await fetch('/mitrapanel/settings/password-update', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

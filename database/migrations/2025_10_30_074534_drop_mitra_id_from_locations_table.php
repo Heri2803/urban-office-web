@@ -9,6 +9,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // A later migration restored this relation. Replaying this historical
+        // cleanup on a manually deployed database would delete live assignments.
+        if (DB::table('migrations')->where('migration', '2025_10_30_074914_add_column_mitra_id_to_locations_table')->exists()) {
+            return;
+        }
         Schema::table('locations', function (Blueprint $table) {
             if (Schema::hasColumn('locations', 'mitra_id')) {
                 // pastikan tidak ada FK aktif sebelum drop kolom

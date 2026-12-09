@@ -30,11 +30,11 @@ class SettingsController extends Controller
 
             // ✅ GUNAKAN DATA USER SAJA (KARENA MITRA DATA MASIH NULL)
             $profileData = [
-                'name' => $user->name, // "Heriyanto"
-                'email' => $user->email, // "muhammadheriyanto090@gmail.com"
-                'phone' => $user->telephone, // "0871414091"
-                'address' => $user->alamat, // "tulangan"
-                'photo' => $user->profile_photo ? asset('storage/' . $user->profile_photo) : null,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->telephone,
+                'address' => $user->alamat,
+                'photo' => $user->profile_photo ? url('/profile-photo/' . basename($user->profile_photo)) : null,
                 'company_name' => $user->name, // Default ke nama user
                 'business_type' => '',
                 'npwp' => '',
@@ -60,73 +60,119 @@ class SettingsController extends Controller
     /**
      * Update profile data
      */
-    public function updateProfile(Request $request)
+        public function updateProfile(Request $request)
     {
         try {
             $user = Auth::user();
             
             \Log::info('🔄 Starting profile update for user:', ['user_id' => $user->id]);
 
-            // ✅ VALIDASI
             $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => 'required|email|unique:users,email,' . $user->id,
-                'phone' => 'required|string|max:15',
-                'address' => 'required|string',
-                'company_name' => 'required|string|max:255',
+                'name'          => 'required|string|max:255',
+                'email'         => 'required|email|unique:users,email,' . $user->id,
+                'phone'         => 'required|string|max:15',
+                'address'       => 'required|string',
+                'company_name'  => 'required|string|max:255',
                 'business_type' => 'nullable|string',
-                'npwp' => 'nullable|string',
-                'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048'
+                'npwp'          => 'nullable|string',
+                'photo'         => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048'
             ]);
 
             \Log::info('✅ Validation passed');
 
-            // ✅ UPDATE USER DATA
-            $userData = [
-                'name' => $validated['name'],
-                'email' => $validated['email'],
+            $user->update([
+                'name'      => $validated['name'],
+                'email'     => $validated['email'],
                 'telephone' => $validated['phone'],
-                'alamat' => $validated['address']
-            ];
+                'alamat'    => $validated['address']
+            ]);
 
-            $user->update($userData);
             \Log::info('✅ User data updated');
 
-            // ✅ HANDLE MITRA DATA - DENGAN CHECK YANG LEBIH AMAN
             if ($user->mitra) {
                 $user->mitra->update([
-                    'company_name' => $validated['company_name'],
+                    'company_name'  => $validated['company_name'],
                     'business_type' => $validated['business_type'],
-                    'npwp' => $validated['npwp']
+                    'npwp'          => $validated['npwp']
                 ]);
                 \Log::info('✅ Mitra data updated');
             } else {
                 \Log::warning('❌ Mitra relation not found for user:', ['user_id' => $user->id]);
-                // Atau buat data mitra baru jika diperlukan
-                // Mitra::create([...]);
             }
 
-            // ✅ HANDLE PHOTO UPLOAD
             if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
                 \Log::info('🔄 Processing photo upload');
                 
-                // Hapus foto lama jika ada
+                $file     = $request->file('photo');
+                $filename = time() . '.jpg';
+                $savePath = storage_path('app/public/profile-photos/' . $filename);
+
+                // Hapus foto lama
                 if ($user->profile_photo) {
-                    $oldPhotoPath = str_replace('/storage/', '', $user->profile_photo);
-                    if (\Storage::disk('public')->exists($oldPhotoPath)) {
-                        \Storage::disk('public')->delete($oldPhotoPath);
+                    $oldPath = storage_path('app/public/profile-photos/' . basename($user->profile_photo));
+                    if (file_exists($oldPath)) {
+                        unlink($oldPath);
                     }
                 }
                 
-                $path = $request->file('photo')->store('profile-photos', 'public');
-                $user->update(['profile_photo' => $path]);
-                \Log::info('✅ Photo uploaded:', ['path' => $path]);
+                // Resize pakai GD
+                $ext = strtolower($file->getClientOriginalExtension());
+                if ($ext === 'png') {
+                    $sourceImage = imagecreatefrompng($file->getRealPath());
+                } elseif ($ext === 'webp') {
+                    $sourceImage = imagecreatefromwebp($file->getRealPath());
+                } else {
+                    $sourceImage = imagecreatefromjpeg($file->getRealPath());
+                }
+
+                if (!$sourceImage) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Gagal memproses gambar.'
+                    ], 422);
+                }
+
+                $srcWidth  = imagesx($sourceImage);
+                $srcHeight = imagesy($sourceImage);
+
+                if ($srcWidth > $srcHeight) {
+                    $cropX    = (int)(($srcWidth - $srcHeight) / 2);
+                    $cropY    = 0;
+                    $cropSize = $srcHeight;
+                } else {
+                    $cropX    = 0;
+                    $cropY    = (int)(($srcHeight - $srcWidth) / 2);
+                    $cropSize = $srcWidth;
+                }
+
+                $targetSize = 400;
+                $newImage   = imagecreatetruecolor($targetSize, $targetSize);
+                imagealphablending($newImage, false);
+                imagesavealpha($newImage, true);
+
+                imagecopyresampled(
+                    $newImage, $sourceImage,
+                    0, 0,
+                    $cropX, $cropY,
+                    $targetSize, $targetSize,
+                    $cropSize, $cropSize
+                );
+
+                imagejpeg($newImage, $savePath, 90);
+                imagedestroy($sourceImage);
+                imagedestroy($newImage);
+
+                $user->update(['profile_photo' => 'profile-photos/' . $filename]);
+                $user->refresh();
+
+                \Log::info('✅ Photo uploaded and resized:', ['filename' => $filename]);
             }
 
+            // Hanya satu return di sini
             return response()->json([
-                'success' => true,
-                'message' => 'Profil berhasil diperbarui',
-                'photo_url' => $user->profile_photo ? asset('storage/' . $user->profile_photo) : null
+                'success'   => true,
+                'message'   => 'Profil berhasil diperbarui',
+                'photo_url' => $user->profile_photo ? url('/profile-photo/' . basename($user->profile_photo)) : null
             ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -134,13 +180,11 @@ class SettingsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Validasi gagal',
-                'errors' => $e->errors()
+                'errors'  => $e->errors()
             ], 422);
             
         } catch (\Exception $e) {
             \Log::error('Error updating profile: ' . $e->getMessage());
-            \Log::error('Stack trace: ' . $e->getTraceAsString());
-            
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memperbarui profil: ' . $e->getMessage()

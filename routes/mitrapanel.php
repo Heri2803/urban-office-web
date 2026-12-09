@@ -5,8 +5,10 @@ use App\Http\Controllers\Backend\MitraPanel\DashboardController;
 use App\Http\Controllers\Backend\MitraPanel\HistoryPromoController;
 use App\Http\Controllers\Backend\MitraPanel\SettingsController;
 use App\Http\Controllers\Backend\MitraPanel\MitraPanelController;
-use App\Http\Controllers\Backend\Mitrapanel\FakturPajakController;
+use App\Http\Controllers\Backend\MitraPanel\FakturPajakController;
 use App\Http\Controllers\Backend\MitraPanel\MitraAccessController;
+use App\Http\Controllers\Backend\MitraPanel\PayoutController;
+use App\Http\Controllers\Backend\MitraPanel\LegalDocumentController;
 
 Route::middleware(['auth', 'mitra.access'])
     ->prefix('mitrapanel')
@@ -15,6 +17,20 @@ Route::middleware(['auth', 'mitra.access'])
         // Dashboard
         Route::get('/dashboard', [DashboardController::class, 'index'])
             ->name('mitrapanel.dashboard');
+
+        // ✅ BARU: Download Kontrak Tenant (Wajib untuk Halaman Lokasi Mitra)
+        Route::get('/contracts/{id}/download', [MitraPanelController::class, 'downloadContract'])
+            ->name('mitrapanel.contracts.download');
+
+        // Payout & Pengajuan Withdraw (Menyusul / Siap Pakai)
+        Route::get('/payouts', [PayoutController::class, 'index'])
+            ->name('mitrapanel.payouts');
+        Route::post('/payouts/request-withdraw', [PayoutController::class, 'requestWithdraw'])
+            ->name('mitrapanel.payouts.request');
+
+        // PKS Kemitraan & Dokumen Legal (Menyusul / Siap Pakai)
+        Route::get('/pks', [LegalDocumentController::class, 'index'])
+            ->name('mitrapanel.pks');
 
         // Transaksi
         Route::get('/transactions', [MitraAccessController::class, 'getTransactions'])
@@ -82,4 +98,15 @@ Route::middleware(['auth', 'mitra.access'])
         // Slug route — wajib paling bawah
         Route::get('/lokasi/{slug}', [MitraPanelController::class, 'index'])
             ->name('mitrapanel.lokasi.detail');
+
+        Route::get('/debug-mitra-photo', function () {
+            abort_if(app()->isProduction(), 404);
+            $user = Auth::user();
+            return response()->json([
+                'profile_photo_raw'     => $user->profile_photo,
+                'asset_url'             => $user->profile_photo ? asset('storage/' . $user->profile_photo) : null,
+                'route_url'             => $user->profile_photo ? url('/profile-photo/' . basename($user->profile_photo)) : null,
+                'file_exists_storage'   => $user->profile_photo ? file_exists(storage_path('app/public/' . $user->profile_photo)) : false,
+            ]);
+        })->middleware('auth');
     });

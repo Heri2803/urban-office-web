@@ -43,7 +43,7 @@
                 {{-- Avatar --}}
                 <div class="relative">
                     @if($user->profile_photo ?? false)
-                        <img src="{{ asset('storage/' . $user->profile_photo) }}" 
+                        <img src="{{ url('/profile-photo/' . basename($user->profile_photo)) }}"
                              alt="Profile" 
                              class="w-8 h-8 rounded-full object-cover border border-gray-200"
                              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
@@ -114,14 +114,25 @@
                     </a>
                 </div>
 
-                {{-- Logout --}}
                 <div class="border-t border-gray-100">
+                    {{-- Button Kembali ke Customer Dashboard --}}
+                    <a href="{{ route('dashboard.home') }}"
+                       class="flex items-center px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 transition duration-150 border-b border-gray-100">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                        </svg>
+                        Back Customer
+                    </a>
+
+                    {{-- Logout Button --}}
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
                         <button type="submit" 
                                 class="flex items-center w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition duration-150">
                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                             </svg>
                             Logout
                         </button>

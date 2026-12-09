@@ -59,12 +59,12 @@ class MitraController extends Controller
                 ->send(new MitraNotificationMail($mitra, true));
 
             // Email ke admin
-            Mail::to('muhammadheriyanto28@gmail.com')
+            Mail::to('urbanoffice.co.id@gmail.com')
                 ->send(new MitraNotificationMail($mitra, false));
 
             Log::info('Email kemitraan berhasil dikirim', [
                 'user_email' => $mitra->alamat_email,
-                'admin_email' => 'muhammadheriyanto28@gmail.com'
+                'admin_email' => 'urbanoffice.co.id@gmail.com'
             ]);
 
         } catch (Exception $e) {

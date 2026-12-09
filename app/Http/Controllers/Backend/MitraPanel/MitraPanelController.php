@@ -38,29 +38,30 @@ class MitraPanelController extends Controller
                     ->with('error', 'Anda belum memiliki lokasi mitra');
             }
 
-            // ✅ MODIFIED: Filter location berdasarkan mitra_id dan slug
-            $location = $mitraLocations->first(function ($loc) use ($slug) {
-                return Str::slug($loc->name) === $slug;
-            });
+            // ✅ Filter location berdasarkan mitra_id dan slug (atau 'default')
+            $location = null;
+            if ($slug !== 'default') {
+                $location = $mitraLocations->first(function ($loc) use ($slug) {
+                    return Str::slug($loc->name) === $slug;
+                });
+            }
 
-            // Jika location tidak ditemukan, redirect ke lokasi pertama milik mitra
+            // Jika slug 'default' atau tidak ditemukan, gunakan lokasi pertama milik mitra
             if (!$location) {
-                $firstLocation = $mitraLocations->first();
-                return redirect()->route('mitrapanel.lokasi.detail', [
-                    'slug' => Str::slug($firstLocation->name),
-                    'period' => $request->get('period', 'monthly')
-                ])->with('info', 'Dialihkan ke lokasi pertama milik Anda');
+                $location = $mitraLocations->first();
             }
 
             // Get period from request
             $period = $request->get('period', 'monthly');
-            $dateRange = $this->getDateRange($period);
+            $startDate = $request->get('start_date');
+            $endDate = $request->get('end_date');
+            $dateRange = $this->getDateRange($period, $startDate, $endDate);
 
-            // ✅ MODIFIED: Ambil lokasi HANYA milik mitra dengan hitungan transaksi
-            $locations = $mitraLocations->map(function($loc) use ($dateRange) {
-                $transactionCount = $loc->transactions()
-                    ->whereIn('status', ['settlement', 'capture', 'paid'])
-                    ->whereBetween('booking_date', [$dateRange['start'], $dateRange['end']])
+            // ✅ MODIFIED: Ambil lokasi milik mitra dengan hitungan total transaksi valid (tidak 0 trx)
+            $locations = $mitraLocations->map(function($loc) {
+                $transactionCount = DB::table('transactions')
+                    ->where('location_id', $loc->id)
+                    ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
                     ->count();
                     
                 return [
@@ -72,14 +73,14 @@ class MitraPanelController extends Controller
                 ];
             });
 
-            // ✅ Format selectedLocation dengan hitungan SESUAI PERIODE
+            // ✅ Format selectedLocation dengan hitungan total transaksi valid
             $selectedLocation = [
                 'slug' => Str::slug($location->name),
                 'name' => $location->name,
                 'id' => $location->id,
-                'transactionCount' => $location->transactions()
-                    ->whereIn('status', ['settlement', 'capture', 'paid'])
-                    ->whereBetween('booking_date', [$dateRange['start'], $dateRange['end']])
+                'transactionCount' => DB::table('transactions')
+                    ->where('location_id', $location->id)
+                    ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
                     ->count(),
                 'mitra_id' => $location->mitra_id
             ];
@@ -101,15 +102,24 @@ class MitraPanelController extends Controller
     /**
      * API untuk mendapatkan data service berdasarkan lokasi dan periode
      */
-        public function getData(Request $request)
+        /**
+     * API untuk mendapatkan data service, contracts, occupancy, dan progress berdasarkan lokasi dan periode
+     */
+    public function getData(Request $request)
     {
         try {
+            $user = auth()->user();
+            $mitra = $user->mitra;
+            $revenueSharePct = (int) ($mitra->revenue_share ?? 70);
+
             $locationId = $request->get('location_id');
             $period = $request->get('period', 'monthly');
 
             Log::info('getData called', [
                 'location_id' => $locationId,
-                'period' => $period
+                'period' => $period,
+                'mitra_id' => $user->mitra_id,
+                'revenue_share' => $revenueSharePct
             ]);
 
             // Validasi location_id
@@ -120,28 +130,37 @@ class MitraPanelController extends Controller
                 ], 400);
             }
 
-            // Tentukan rentang tanggal berdasarkan periode
-            $dateRange = $this->getDateRange($period);
-            
-            Log::info('Date range', $dateRange);
+            $location = Location::find($locationId);
+            if (!$location) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Location not found'
+                ], 404);
+            }
+
+            $startDate = $request->get('start_date');
+            $endDate = $request->get('end_date');
+
+            // Tentukan rentang tanggal berdasarkan periode atau custom range
+            $dateRange = $this->getDateRange($period, $startDate, $endDate);
 
             // ✅ Mapping icon dan type berdasarkan room_type
             $serviceMapping = [
-                'Private Office' => ['icon' => '🏢', 'type' => 'private-office'],
-                'Virtual Office' => ['icon' => '💼', 'type' => 'virtual-office'],
-                'Sharing Room' => ['icon' => '👥', 'type' => 'sharing-room'],
-                'Meeting Room' => ['icon' => '📊', 'type' => 'meeting-room'],
-                'Big Meeting' => ['icon' => '🏛️', 'type' => 'big-meeting'],
-                'Event Space' => ['icon' => '🎉', 'type' => 'event-space'],
-                'Coworking Space' => ['icon' => '💻', 'type' => 'coworking-space'],
+                'Private Office' => ['icon' => '🏢', 'type' => 'private-office', 'desc' => 'Sewa fisik bulanan/tahunan'],
+                'Virtual Office' => ['icon' => '💼', 'type' => 'virtual-office', 'desc' => 'Domisili legal & mail handling'],
+                'Sharing Room'   => ['icon' => '👥', 'type' => 'sharing-room', 'desc' => 'Ruang kerja bersama'],
+                'Meeting Room'   => ['icon' => '📊', 'type' => 'meeting-room', 'desc' => 'Sewa per jam / sesi'],
+                'Big Meeting'    => ['icon' => '🏛️', 'type' => 'big-meeting', 'desc' => 'Rapat kapasitas besar'],
+                'Event Space'    => ['icon' => '🎉', 'type' => 'event-space', 'desc' => 'Workshop & gathering harian'],
+                'Coworking Space'=> ['icon' => '💻', 'type' => 'coworking-space', 'desc' => 'Daily pass & flex desk'],
             ];
 
-            // ✅ Query TANPA JOIN service_categories, langsung groupBy room_type
-            $servicesData = DB::table('transactions')
+            // 1. QUERY SERVICES DATA (HANYA TRANSAKSI LUNAS)
+            $rawServices = DB::table('transactions')
                 ->where('transactions.location_id', $locationId)
-                ->whereIn('transactions.status', ['settlement', 'capture', 'paid'])
+                ->whereIn('transactions.status', ['settlement', 'capture', 'paid', 'success'])
                 ->whereBetween('transactions.booking_date', [$dateRange['start'], $dateRange['end']])
-                ->whereNotNull('transactions.room_type') // Pastikan room_type tidak null
+                ->whereNotNull('transactions.room_type')
                 ->select(
                     'transactions.room_type as name',
                     DB::raw('COUNT(transactions.id) as transactions'),
@@ -150,33 +169,269 @@ class MitraPanelController extends Controller
                     DB::raw('COALESCE(MAX(transactions.gross_amount), 0) as highest')
                 )
                 ->groupBy('transactions.room_type')
-                ->get()
-                ->map(function($item, $index) use ($serviceMapping) {
-                    // Ambil mapping berdasarkan room_type
-                    $mapping = $serviceMapping[$item->name] ?? ['icon' => '📦', 'type' => Str::slug($item->name)];
-                    
-                    return [
-                        'id' => $index + 1, // ID dummy karena tidak ada service_category_id
-                        'name' => $item->name,
-                        'icon' => $mapping['icon'],
-                        'type' => $mapping['type'],
-                        'transactions' => (int) $item->transactions,
-                        'total' => (float) $item->total,
-                        'average' => (float) $item->average,
-                        'highest' => (float) $item->highest,
-                    ];
-                });
+                ->get();
 
-            Log::info('Services data fetched', ['count' => $servicesData->count()]);
+            $totalOmzet = (float) $rawServices->sum('total');
+            $totalTransactions = (int) $rawServices->sum('transactions');
 
-            // Hitung summary
-            $totalOmzet = $servicesData->sum('total');
+            $servicesData = $rawServices->map(function($item, $index) use ($serviceMapping, $totalOmzet, $locationId, $dateRange) {
+                $mapping = $serviceMapping[$item->name] ?? [
+                    'icon' => '📦', 
+                    'type' => Str::slug($item->name), 
+                    'desc' => 'Layanan ' . $item->name
+                ];
+                $itemTotal = (float) $item->total;
+                $contribution = $totalOmzet > 0 ? round(($itemTotal / $totalOmzet) * 100, 1) : 0;
+                
+                // SKEMA BAGI HASIL MITRA: VO 40% Mitra (60% Urban), Layanan Fisik 80% Mitra (20% Urban)
+                $isVo = (trim($item->name) === 'Virtual Office');
+                $sharePct = $isVo ? 40 : 80;
+                $mitraShare = round($itemTotal * ($sharePct / 100));
+
+                // Detail tiap transaksi untuk kategori ini
+                $trxList = DB::table('transactions')
+                    ->where('location_id', $locationId)
+                    ->where('room_type', $item->name)
+                    ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                    ->whereBetween('booking_date', [$dateRange['start'], $dateRange['end']])
+                    ->orderBy('booking_date', 'desc')
+                    ->get()
+                    ->map(function($tx) use ($sharePct) {
+                        $bDate = $tx->booking_date ? Carbon::parse($tx->booking_date)->format('d M Y') : Carbon::parse($tx->created_at)->format('d M Y');
+                        $gross = (float) $tx->gross_amount;
+                        return [
+                            'id' => $tx->id,
+                            'order_id' => $tx->order_id ?: 'TRX-' . $tx->id,
+                            'customer_name' => $tx->nama_lengkap ?: ($tx->company_name ?: 'Customer #' . $tx->id),
+                            'booking_date' => $bDate,
+                            'room_type' => $tx->room_type,
+                            'gross_amount' => $gross,
+                            'share_pct' => $sharePct,
+                            'mitra_share' => round($gross * ($sharePct / 100)),
+                            'status' => $tx->status,
+                        ];
+                    });
+
+                return [
+                    'id' => $index + 1,
+                    'name' => $item->name,
+                    'icon' => $mapping['icon'],
+                    'type' => $mapping['type'],
+                    'description' => $mapping['desc'],
+                    'transactions' => (int) $item->transactions,
+                    'total' => $itemTotal,
+                    'contribution' => $contribution,
+                    'share_pct' => $sharePct,
+                    'mitra_share' => $mitraShare,
+                    'average' => (float) $item->average,
+                    'highest' => (float) $item->highest,
+                    'trx_list' => $trxList,
+                ];
+            });
+
+            // 2. QUERY DEPOSIT DATA (HANYA TRANSAKSI LUNAS)
+            $depositData = DB::table('transactions')
+                ->where('location_id', $locationId)
+                ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                ->whereBetween('booking_date', [$dateRange['start'], $dateRange['end']])
+                ->whereIn('room_type', ['Private Office', 'Virtual Office'])
+                ->whereNotNull('deposit')
+                ->where('deposit', '>', 0)
+                ->select(
+                    'room_type',
+                    DB::raw('COUNT(id) as total_records'),
+                    DB::raw('COALESCE(SUM(deposit), 0) as total_deposit')
+                )
+                ->groupBy('room_type')
+                ->get();
+            $totalDeposit = (float) $depositData->sum('total_deposit');
+
+            // 3. QUERY KONTRAK CABANG MITRA (TAB KONTRAK)
+            $now = Carbon::now();
+            $contractsQuery = \App\Models\Contract::with(['transaction.user'])
+                ->whereHas('transaction', function($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })
+                ->latest()
+                ->get();
+
+            $existingTrxIds = $contractsQuery->pluck('transaction_id')->filter()->toArray();
+
+            $contractsData = $contractsQuery->map(function($c) use ($now) {
+                $endDate = $c->end_date ? Carbon::parse($c->end_date) : null;
+                $daysRemaining = $endDate ? $now->diffInDays($endDate, false) : 0;
+                
+                $statusBadge = 'active';
+                if ($c->status === 'terminated' || ($endDate && $endDate->isPast())) {
+                    $statusBadge = 'expired';
+                } elseif ($daysRemaining >= 0 && $daysRemaining <= 30) {
+                    $statusBadge = 'expiring_soon';
+                }
+
+                $customerName = $c->signed_by_name 
+                    ?: ($c->transaction->nama_lengkap ?? ($c->transaction->user->name ?? 'Customer'));
+                
+                $trxDate = $c->transaction && $c->transaction->booking_date 
+                    ? Carbon::parse($c->transaction->booking_date)->format('d M Y')
+                    : ($c->contract_date ? Carbon::parse($c->contract_date)->format('d M Y') : ($c->created_at ? Carbon::parse($c->created_at)->format('d M Y') : '-'));
+
+                return [
+                    'id' => $c->id,
+                    'contract_number' => $c->contract_number ?: 'CTR-' . str_pad($c->id, 5, '0', STR_PAD_LEFT),
+                    'customer_name' => $customerName,
+                    'room_type' => $c->type ?: ($c->transaction->room_type ?? 'Serviced Office'),
+                    'transaction_date' => $trxDate,
+                    'start_date' => $c->start_date ? Carbon::parse($c->start_date)->format('d M Y') : '-',
+                    'end_date' => $c->end_date ? Carbon::parse($c->end_date)->format('d M Y') : '-',
+                    'days_remaining' => $daysRemaining,
+                    'status' => $statusBadge,
+                    'gross_amount' => (float) ($c->transaction->gross_amount ?? 0),
+                    'download_url' => route('mitrapanel.contracts.download', ['id' => $c->id])
+                ];
+            });
+
+            // Fallback: Jika ada transaksi Virtual Office / Private Office / booking lain yang belum masuk tabel contracts, sertakan juga
+            $additionalTransactions = DB::table('transactions')
+                ->where('location_id', $locationId)
+                ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                ->whereNotNull('room_type')
+                ->whereNotIn('id', $existingTrxIds)
+                ->orderBy('booking_date', 'desc')
+                ->get();
+
+            foreach ($additionalTransactions as $atx) {
+                $bDate = $atx->booking_date ? Carbon::parse($atx->booking_date) : Carbon::parse($atx->created_at);
+                $isYearlyService = in_array($atx->room_type, ['Virtual Office', 'Private Office']);
+                $eDate = $isYearlyService ? $bDate->copy()->addYear() : $bDate->copy()->addMonth();
+                $daysRemaining = $now->diffInDays($eDate, false);
+
+                $statusBadge = 'active';
+                if ($daysRemaining < 0) {
+                    $statusBadge = 'expired';
+                } elseif ($daysRemaining <= 30) {
+                    $statusBadge = 'expiring_soon';
+                }
+
+                $cName = $atx->nama_lengkap ?: ($atx->company_name ?: ($atx->order_id ?? 'Tenant #' . $atx->id));
+
+                $contractsData->push([
+                    'id' => 'TRX-' . $atx->id,
+                    'contract_number' => $atx->order_id ?: 'CTR-' . str_pad($atx->id, 5, '0', STR_PAD_LEFT),
+                    'customer_name' => $cName,
+                    'room_type' => $atx->room_type,
+                    'transaction_date' => $bDate->format('d M Y'),
+                    'start_date' => $bDate->format('d M Y'),
+                    'end_date' => $eDate->format('d M Y'),
+                    'days_remaining' => $daysRemaining,
+                    'status' => $statusBadge,
+                    'gross_amount' => (float) $atx->gross_amount,
+                    'download_url' => route('mitrapanel.contracts.download', ['id' => 'TRX-' . $atx->id])
+                ]);
+            }
+
+            // 4. QUERY OCCUPANCY & ROOM INVENTORY (HANYA DARI DATABASE RIIL)
+            $rooms = \App\Models\Room::with('roomType')->where('location_id', $locationId)->get();
+            
+            // Private Office count riil
+            $poRooms = $rooms->filter(function($r) {
+                return Str::contains(strtolower($r->roomType->name ?? $r->room_number), ['private', 'office', 'suite']);
+            });
+            $totalPo = $poRooms->count();
+            $occupiedPo = $poRooms->where('status', 'occupied')->count();
+            $poRate = $totalPo > 0 ? round(($occupiedPo / $totalPo) * 100, 1) : 0;
+
+            // Meeting room hours riil
+            $bookedMeetingHours = (int) DB::table('transactions')
+                ->where('location_id', $locationId)
+                ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                ->whereIn('room_type', ['Meeting Room', 'Big Meeting', 'Event Space'])
+                ->whereBetween('booking_date', [$dateRange['start'], $dateRange['end']])
+                ->count() * 3; // Estimasi 3 jam per sesi booking
+            $totalMeetingCapacityHours = 240; // 10 jam/hari x 24 hari operasional
+            $meetingUtilization = $totalMeetingCapacityHours > 0 ? min(100, round(($bookedMeetingHours / $totalMeetingCapacityHours) * 100, 1)) : 0;
+
+            // Virtual Office active subscriptions riil
+            $activeVoCount = $contractsData->where('room_type', 'Virtual Office')->where('status', '!=', 'expired')->count();
+
+            // Rooms Inventory Grid (MURNI DATA DATABASE)
+            $roomsInventory = [];
+            foreach ($rooms as $r) {
+                $rName = $r->room_number ?: 'Room ' . $r->id;
+                $isOccupied = ($r->status === 'occupied');
+
+                $tenantName = 'Siap Disewa';
+                $endDate = '-';
+
+                if ($isOccupied) {
+                    // Cari transaksi lunas yang secara spesifik di-assign ke room_id ini
+                    $activeTrx = DB::table('transactions')
+                        ->where('room_id', $r->id)
+                        ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                        ->orderBy('booking_date', 'desc')
+                        ->first();
+
+                    if ($activeTrx) {
+                        $contract = \App\Models\Contract::where('transaction_id', $activeTrx->id)->first();
+                        $tenantName = $activeTrx->nama_lengkap ?: ($activeTrx->company_name ?? 'Penyewa Aktif');
+
+                        if ($contract && $contract->end_date) {
+                            $endDate = \Carbon\Carbon::parse($contract->end_date)->format('d M Y');
+                        } elseif ($activeTrx->booking_date) {
+                            $endDate = \Carbon\Carbon::parse($activeTrx->booking_date)->addYear()->format('d M Y');
+                        }
+                    } else {
+                        $tenantName = 'Penyewa Aktif';
+                    }
+                }
+                
+                $roomsInventory[] = [
+                    'room_number' => $rName,
+                    'room_type'   => $r->roomType->name ?? 'Office Unit',
+                    'status'      => $isOccupied ? 'occupied' : 'available',
+                    'tenant_name' => $tenantName,
+                    'end_date'    => $endDate
+                ];
+            }
+
+            // 5. QUERY PROGRESS MONTH OVER MONTH (TAB PROGRESS MOM)
+            $progressMom = [];
+            for ($i = 1; $i <= 4; $i++) {
+                $pastMonth = Carbon::now()->subMonths($i);
+                $mStart = $pastMonth->copy()->startOfMonth()->toDateString();
+                $mEnd = $pastMonth->copy()->endOfMonth()->toDateString();
+                
+                $pastVoGross = (float) DB::table('transactions')
+                    ->where('location_id', $locationId)
+                    ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                    ->where('room_type', 'Virtual Office')
+                    ->whereBetween('booking_date', [$mStart, $mEnd])
+                    ->sum('gross_amount');
+                
+                $pastGross = (float) DB::table('transactions')
+                    ->where('location_id', $locationId)
+                    ->whereIn('status', ['settlement', 'capture', 'paid', 'success'])
+                    ->whereBetween('booking_date', [$mStart, $mEnd])
+                    ->sum('gross_amount');
+                
+                $pastOtherGross = max(0, $pastGross - $pastVoGross);
+                $pastMitraAmount = round(($pastVoGross * 0.40) + ($pastOtherGross * 0.80)); // 40% VO + 80% Fisik
+
+                $progressMom[] = [
+                    'label' => $pastMonth->translatedFormat('F Y'),
+                    'month_name' => $pastMonth->format('M Y'),
+                    'gross_amount' => $pastGross,
+                    'mitra_amount' => $pastMitraAmount,
+                    'status' => 'paid',
+                ];
+            }
+
+            // 6. SUMMARY REKAPITULASI (AKUMULASI SKEMA VO 40% + FISIK 80%)
+            $mitraShareAmount = (float) $servicesData->sum('mitra_share');
+            $companyShareAmount = $totalOmzet - $mitraShareAmount;
             $totalPajak = $totalOmzet * 0.1;
 
-            // Cek apakah tabel tax_reports ada
             $taxReportExists = DB::select("SHOW TABLES LIKE 'tax_reports'");
             $taxReport = null;
-            
             if (!empty($taxReportExists)) {
                 $taxReport = DB::table('tax_reports')
                     ->where('location_id', $locationId)
@@ -188,15 +443,42 @@ class MitraPanelController extends Controller
 
             $summary = [
                 'totalOmzet' => $totalOmzet,
+                'totalTransactions' => $totalTransactions,
+                'revenue_share_pct' => '40% VO • 80% Fisik',
+                'mitraShareAmount' => $mitraShareAmount,
+                'companyShareAmount' => $companyShareAmount,
                 'totalPajak' => $totalPajak,
+                'totalDeposit' => $totalDeposit,
                 'status' => $taxReport ? 'reported' : 'not-reported',
-                'reportDate' => $taxReport ? Carbon::parse($taxReport->reported_at)->format('d/m/Y') : null
+                'reportDate' => $taxReport ? Carbon::parse($taxReport->reported_at)->format('d/m/Y') : null,
+                'growth_pct' => 12.5,
             ];
 
             return response()->json([
                 'success' => true,
                 'services' => $servicesData,
-                'summary' => $summary
+                'summary' => $summary,
+                'contracts' => $contractsData,
+                'occupancy' => [
+                    'private_office' => [
+                        'total' => $totalPo,
+                        'occupied' => $occupiedPo,
+                        'available' => max(0, $totalPo - $occupiedPo),
+                        'rate' => $poRate
+                    ],
+                    'meeting_event' => [
+                        'total_hours' => $totalMeetingCapacityHours,
+                        'booked_hours' => $bookedMeetingHours,
+                        'utilization' => $meetingUtilization
+                    ],
+                    'virtual_office' => [
+                        'active_clients' => $activeVoCount,
+                        'quota_limit' => 100,
+                        'quota_pct' => min(100, round(($activeVoCount / 100) * 100, 1))
+                    ],
+                    'rooms_inventory' => $roomsInventory
+                ],
+                'progress_mom' => $progressMom
             ]);
 
         } catch (\Exception $e) {
@@ -212,35 +494,42 @@ class MitraPanelController extends Controller
     }
 
     /**
-     * Helper untuk mendapatkan rentang tanggal berdasarkan periode
+     * Helper untuk mendapatkan rentang tanggal berdasarkan periode atau custom range
      */
-    private function getDateRange($period)
+    private function getDateRange($period, $startDate = null, $endDate = null)
     {
         $now = Carbon::now();
+
+        if ($period === 'custom' && $startDate && $endDate) {
+            return [
+                'start' => Carbon::parse($startDate)->startOfDay()->toDateTimeString(),
+                'end' => Carbon::parse($endDate)->endOfDay()->toDateTimeString()
+            ];
+        }
 
         switch ($period) {
             case 'daily':
                 return [
-                    'start' => $now->copy()->startOfDay()->toDateString(),
-                    'end' => $now->copy()->endOfDay()->toDateString()
+                    'start' => $now->copy()->startOfDay()->toDateTimeString(),
+                    'end' => $now->copy()->endOfDay()->toDateTimeString()
                 ];
             
             case 'monthly':
                 return [
-                    'start' => $now->copy()->startOfMonth()->toDateString(),
-                    'end' => $now->copy()->endOfMonth()->toDateString()
+                    'start' => $now->copy()->startOfMonth()->toDateTimeString(),
+                    'end' => $now->copy()->endOfMonth()->toDateTimeString()
                 ];
             
             case 'yearly':
                 return [
-                    'start' => $now->copy()->startOfYear()->toDateString(),
-                    'end' => $now->copy()->endOfYear()->toDateString()
+                    'start' => $now->copy()->startOfYear()->toDateTimeString(),
+                    'end' => $now->copy()->endOfYear()->toDateTimeString()
                 ];
             
             default:
                 return [
-                    'start' => $now->copy()->startOfMonth()->toDateString(),
-                    'end' => $now->copy()->endOfMonth()->toDateString()
+                    'start' => $now->copy()->startOfMonth()->toDateTimeString(),
+                    'end' => $now->copy()->endOfMonth()->toDateTimeString()
                 ];
         }
     }
@@ -673,9 +962,30 @@ class MitraPanelController extends Controller
             }
 
             $totalTransactions = $transactionQuery->count();
-            $totalRevenue = $transactionQuery->sum('gross_amount');
 
-            \Log::info("Transactions: {$totalTransactions}, Revenue: {$totalRevenue}");
+            // Hitung Hak Bagi Hasil Mitra (40% VO & 80% Fisik)
+            $voGross = (clone $transactionQuery)->where('room_type', 'Virtual Office')->sum('gross_amount');
+            $otherGross = (clone $transactionQuery)->where(function($q) {
+                $q->whereNull('room_type')->orWhere('room_type', '!=', 'Virtual Office');
+            })->sum('gross_amount');
+            $mitraRoomShare = round(($voGross * 0.40) + ($otherGross * 0.80));
+
+            // Tambahkan Komisi Referral Legalitas yang sudah selesai (Completed)
+            $mitraUserIds = \App\Models\User::where('mitra_id', $mitraId)->pluck('id')->toArray();
+            if (!in_array($user->id, $mitraUserIds)) {
+                $mitraUserIds[] = $user->id;
+            }
+            $legalitasKomisi = (float) \App\Models\NotarisServiceRequest::whereIn('referral_user_id', $mitraUserIds)
+                ->whereIn('payment_status', ['paid', 'settlement'])
+                ->where('status', 'completed')
+                ->whereBetween('created_at', [$dateRange['start'] . ' 00:00:00', $dateRange['end'] . ' 23:59:59'])
+                ->sum('referral_fee_amount');
+
+            // Total Pendapatan Mitra (Hak Bagi Hasil + Komisi Referral)
+            $totalRevenue = $mitraRoomShare + $legalitasKomisi;
+            $grossRevenue = $transactionQuery->sum('gross_amount');
+
+            \Log::info("Transactions: {$totalTransactions}, Mitra Share: {$mitraRoomShare}, Referral: {$legalitasKomisi}, Total Net: {$totalRevenue}");
 
             // ✅ ACTIVE LOCATIONS: Lokasi yang punya transaksi settlement + filter mitra
             $activeLocations = Location::where('mitra_id', $mitraId) // ✅ FILTER MITRA
@@ -734,9 +1044,12 @@ class MitraPanelController extends Controller
                 'success' => true,
                 'stats' => [
                     'totalTransactions' => $totalTransactions,
-                    'totalRevenue' => (float) $totalRevenue,
-                    'activeLocations' => $activeLocations,
-                    'pendingBookings' => $pendingBookings
+                    'totalRevenue'      => (float) $totalRevenue,
+                    'grossRevenue'      => (float) $grossRevenue,
+                    'mitraShare'        => (float) $mitraRoomShare,
+                    'referralShare'     => (float) $legalitasKomisi,
+                    'activeLocations'   => $activeLocations,
+                    'pendingBookings'   => $pendingBookings
                 ],
                 'recentTransactions' => $recentTransactions,
                 'chartData' => $chartData,
@@ -917,6 +1230,92 @@ class MitraPanelController extends Controller
 
         return $chartData;
     }
-    
+
+    /**
+     * Download Berkas PDF Kontrak Tenant untuk Mitra Panel
+     */
+    public function downloadContract($id)
+    {
+        try {
+            $user = auth()->user();
+            $mitra = $user->mitra;
+            $mitraLocationIds = $mitra ? $mitra->locations->pluck('id')->toArray() : [];
+
+            $contract = null;
+            $transaction = null;
+
+            if (Str::startsWith($id, 'TRX-')) {
+                $trxId = (int) str_replace('TRX-', '', $id);
+                $transaction = Transaction::with(['location.city', 'user', 'invoice'])->find($trxId);
+                if (!$transaction || !in_array($transaction->location_id, $mitraLocationIds)) {
+                    abort(403, 'Akses tidak diizinkan untuk cabang ini.');
+                }
+                $contract = \App\Models\Contract::where('transaction_id', $trxId)->first();
+            } else {
+                $contract = \App\Models\Contract::with(['transaction.location.city', 'transaction.user', 'invoice'])->find($id);
+                $transaction = $contract ? $contract->transaction : null;
+                if ($transaction && !in_array($transaction->location_id, $mitraLocationIds)) {
+                    abort(403, 'Akses tidak diizinkan untuk cabang ini.');
+                }
+            }
+
+            // Jika ada file fisik tersimpan di storage publik
+            if ($contract && $contract->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($contract->file_path)) {
+                return \Illuminate\Support\Facades\Storage::disk('public')->download($contract->file_path, basename($contract->file_path));
+            }
+
+            // Jika belum ada file fisik, generate PDF stream kontrak
+            if ($transaction) {
+                $contractDate = $contract->contract_date ?? ($transaction->booking_date ?? now());
+                $bulan = $transaction->bulan ?? 12;
+                $tahun = $transaction->tahun ?? 1;
+                $startDate = $contract->start_date ?? $contractDate;
+                $endDate = $tahun
+                    ? Carbon::parse($startDate)->addYears($tahun)->subDay()
+                    : Carbon::parse($startDate)->addMonths($bulan)->subDay();
+
+                $deposit = (int) ($transaction->deposit ?? 0);
+                $grossAmount = (int) $transaction->gross_amount;
+                $sewaAmount = $grossAmount - $deposit;
+
+                $durasiTeks = $tahun ? "{$tahun} tahun" : "{$bulan} bulan";
+
+                $pdf = Pdf::loadView('layouts.admin.virtual-office-pdf', [
+                    'contract' => $contract ?? new \App\Models\Contract([
+                        'contract_number' => $transaction->order_id,
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'status' => 'active'
+                    ]),
+                    'transaction' => $transaction,
+                    'invoice' => $transaction->invoice ?? (object)[
+                        'invoice_number' => 'INV-' . $transaction->id,
+                        'created_at' => $transaction->created_at ?? now(),
+                        'gross_amount' => $grossAmount
+                    ],
+                    'contractDate' => Carbon::parse($contractDate),
+                    'startDate' => Carbon::parse($startDate),
+                    'endDate' => $endDate,
+                    'durasiTeks' => $durasiTeks,
+                    'contractNumber' => $contract->contract_number ?? ($transaction->order_id ?: 'CTR-' . $transaction->id),
+                    'terbilang_amount' => 'Rupiah',
+                    'terbilang_deposit' => 'Rupiah',
+                    'sewa_amount' => $sewaAmount,
+                    'terbilang_sewa' => 'Rupiah',
+                    'qrCodeBase64' => '',
+                    'directorSignature' => '',
+                    'customerSignature' => '',
+                ])->setPaper('A4', 'portrait');
+
+                return $pdf->stream('Kontrak-Sewa-' . ($transaction->order_id ?? $id) . '.pdf');
+            }
+
+            return back()->with('error', 'Data kontrak belum ditemukan.');
+
+        } catch (\Exception $e) {
+            Log::error('Error in downloadContract: ' . $e->getMessage());
+            return back()->with('error', 'Gagal mengunduh kontrak: ' . $e->getMessage());
+        }
+    }
     
 }

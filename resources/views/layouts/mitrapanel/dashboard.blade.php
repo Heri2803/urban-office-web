@@ -22,6 +22,21 @@
     .custom-scrollbar::-webkit-scrollbar-thumb:hover {
         background: #94a3b8;
     }
+    /* Style untuk date input */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        opacity: 0.6;
+        filter: invert(0.5);
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator:hover {
+        opacity: 1;
+    }
+
+    /* Modal backdrop blur */
+    .modal-backdrop {
+        backdrop-filter: blur(4px);
+    }
 </style>
 @endpush
 
@@ -70,6 +85,46 @@
                 </div>
             </div>
         </div>
+
+        {{-- Custom Date Range Filter --}}
+        <div class="flex items-center space-x-2">
+            {{-- Period Quick Filters --}}
+            <div class="flex items-center space-x-2 bg-gray-100 p-1 rounded-lg">
+                <button @click="changePeriod('daily')"
+                        type="button"
+                        class="px-3 py-1.5 text-xs rounded-md font-medium transition whitespace-nowrap"
+                        :class="currentPeriod === 'daily' ? 'bg-white text-gray-900 shadow' : 'text-gray-600 hover:text-gray-900'">
+                    Hari Ini
+                </button>
+                <button @click="changePeriod('monthly')"
+                        type="button"
+                        class="px-3 py-1.5 text-xs rounded-md font-medium transition whitespace-nowrap"
+                        :class="currentPeriod === 'monthly' ? 'bg-white text-gray-900 shadow' : 'text-gray-600 hover:text-gray-900'">
+                    Bulan Ini
+                </button>
+                <button @click="changePeriod('yearly')"
+                        type="button"
+                        class="px-3 py-1.5 text-xs rounded-md font-medium transition whitespace-nowrap"
+                        :class="currentPeriod === 'yearly' ? 'bg-white text-gray-900 shadow' : 'text-gray-600 hover:text-gray-900'">
+                    Tahun Ini
+                </button>
+                <button @click="openCustomRange = true; currentPeriod = 'custom_range'"
+                        type="button"
+                        class="px-3 py-1.5 text-xs rounded-md font-medium transition whitespace-nowrap"
+                        :class="currentPeriod === 'custom_range' ? 'bg-white text-blue-600 shadow' : 'text-gray-600 hover:text-gray-900'">
+                    Custom Range
+                </button>
+            </div>
+
+            {{-- TAMPILKAN DATE RANGE YANG DIPILIH --}}
+            <div x-show="currentPeriod === 'custom_range' && selectedStartDate && selectedEndDate"
+                 class="flex items-center space-x-1 bg-blue-50 px-3 py-1.5 rounded-lg">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span class="text-xs font-medium text-blue-700" x-text="formatDateRange(selectedStartDate, selectedEndDate)"></span>
+            </div>
+        </div>
     </header>
 
     {{-- Quick Stats Cards --}}
@@ -84,8 +139,8 @@
             </div>
             <div class="pr-10"> {{-- Beri padding right untuk space icon --}}
                 <p class="text-blue-100 text-xs font-medium">Total Transaksi</p>
-                <p class="text-xl sm:text-2xl lg:text-3xl font-bold mt-1" x-text="stats.totalTransactions"></p>
-                <p class="text-blue-100 text-xs mt-0.5">Bulan ini</p>
+                <p class="text-lg sm:text-xl lg:text-2xl font-bold mt-1" x-text="stats.totalTransactions"></p>
+                <p class="text-blue-100 text-xs mt-0.5" x-text="getPeriodLabel()"></p>
             </div>
         </div>
 
@@ -98,9 +153,9 @@
                 </svg>
             </div>
             <div class="pr-10">
-                <p class="text-green-100 text-xs font-medium">Total Revenue</p>
+                <p class="text-orange-100 text-xs font-medium">Bagi Hasil & Komisi</p>
                 <p class="text-xl sm:text-2xl lg:text-3xl font-bold mt-1" x-text="formatCurrency(stats.totalRevenue)"></p>
-                <p class="text-green-100 text-xs mt-0.5">Bulan ini</p>
+                <p class="text-orange-100 text-xs mt-0.5" x-text="stats.grossRevenue ? `Bulan ini (Omzet: ${formatCurrency(stats.grossRevenue)})` : 'Bulan ini'"></p>
             </div>
         </div>
 
@@ -113,8 +168,8 @@
             </div>
             <div class="pr-10">
                 <p class="text-purple-100 text-xs font-medium">Lokasi Aktif</p>
-                <p class="text-xl sm:text-2xl lg:text-3xl font-bold mt-1" x-text="stats.activeLocations"></p>
-                <p class="text-purple-100 text-xs mt-0.5">Tersedia</p>
+                <p class="text-lg sm:text-xl lg:text-2xl font-bold mt-1" x-text="stats.activeLocations"></p>
+                <p class="text-purple-100 text-xs mt-0.5" x-text="getPeriodLabel()"></p>
             </div>
         </div>
 
@@ -127,8 +182,8 @@
             </div>
             <div class="pr-10">
                 <p class="text-orange-100 text-xs font-medium">Booking Pending</p>
-                <p class="text-xl sm:text-2xl lg:text-3xl font-bold mt-1" x-text="stats.pendingBookings"></p>
-                <p class="text-orange-100 text-xs mt-0.5">Perlu review</p>
+                <p class="text-lg sm:text-xl lg:text-2xl font-bold mt-1" x-text="stats.pendingBookings"></p>
+                <p class="text-orange-100 text-xs mt-0.5" x-text="getPeriodLabel()"></p>
             </div>
         </div>
     </section>
@@ -138,29 +193,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
                 <h3 class="text-lg font-semibold text-gray-800">Grafik Transaksi</h3>
-                <p class="text-sm text-gray-500 mt-1">Visualisasi transaksi per periode</p>
-            </div>
-
-            {{-- Period Filter --}}
-            <div class="flex items-center space-x-2 bg-gray-100 p-1 rounded-lg">
-                <button @click="changePeriod('daily')"
-                        type="button"
-                        class="px-4 py-2 rounded-md text-sm font-medium transition"
-                        :class="currentPeriod === 'daily' ? 'bg-white text-gray-900 shadow' : 'text-gray-600 hover:text-gray-900'">
-                    Hari
-                </button>
-                <button @click="changePeriod('monthly')"
-                        type="button"
-                        class="px-4 py-2 rounded-md text-sm font-medium transition"
-                        :class="currentPeriod === 'monthly' ? 'bg-white text-gray-900 shadow' : 'text-gray-600 hover:text-gray-900'">
-                    Bulan
-                </button>
-                <button @click="changePeriod('yearly')"
-                        type="button"
-                        class="px-4 py-2 rounded-md text-sm font-medium transition"
-                        :class="currentPeriod === 'yearly' ? 'bg-white text-gray-900 shadow' : 'text-gray-600 hover:text-gray-900'">
-                    Tahun
-                </button>
+                <p class="text-sm text-gray-500 mt-1" x-text="getChartSubtitle()"></p> {{-- MODIFIKASI INI --}}
             </div>
         </div>
 
@@ -177,9 +210,6 @@
                 <h3 class="text-lg font-semibold text-gray-800">Transaksi Terbaru</h3>
                 <p class="text-sm text-gray-500 mt-1">5 transaksi terakhir</p>
             </div>
-            <!-- <a href="#" class="text-sm font-medium text-blue-600 hover:text-blue-700 transition self-start sm:self-auto">
-                Lihat Semua →
-            </a> -->
         </div>
 
         <div class="overflow-x-auto -mx-2 sm:mx-0">
@@ -220,6 +250,92 @@
             </div>
         </div>
     </section>
+
+    {{-- Custom Date Range Modal --}}
+    <div x-show="openCustomRange"
+         x-cloak
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+
+        <div @click.away="openCustomRange = false"
+             class="bg-white rounded-xl shadow-xl w-full max-w-md">
+
+            {{-- Modal Header --}}
+            <div class="flex items-center justify-between p-6 border-b">
+                <h3 class="text-lg font-semibold text-gray-900">Pilih Rentang Tanggal</h3>
+                <button @click="openCustomRange = false"
+                        type="button"
+                        class="text-gray-400 hover:text-gray-600 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            {{-- Modal Body --}}
+            <div class="p-6">
+                <div class="space-y-4">
+                    {{-- Start Date --}}
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Tanggal Mulai
+                        </label>
+                        <input type="date"
+                               x-model="selectedStartDate"
+                               max="{{ date('Y-m-d') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    {{-- End Date --}}
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Tanggal Akhir
+                        </label>
+                        <input type="date"
+                               x-model="selectedEndDate"
+                               max="{{ date('Y-m-d') }}"
+                               :min="selectedStartDate"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    {{-- Info --}}
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                        <div class="flex items-start space-x-2">
+                            <svg class="w-4 h-4 text-blue-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <div class="text-xs text-blue-700">
+                                <p class="font-medium">Maksimal rentang: 365 hari</p>
+                                <p x-show="selectedStartDate && selectedEndDate" class="mt-1">
+                                    Rentang: <span x-text="calculateDaysDifference(selectedStartDate, selectedEndDate)"></span> hari
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Modal Footer --}}
+            <div class="flex items-center justify-end space-x-3 p-6 border-t">
+                <button @click="openCustomRange = false"
+                        type="button"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 transition">
+                    Batal
+                </button>
+                <button @click="applyCustomRange()"
+                        type="button"
+                        :disabled="!selectedStartDate || !selectedEndDate"
+                        class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                    Terapkan Filter
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -233,6 +349,15 @@ function dashboardData() {
         currentPeriod: 'monthly',
         chart: null,
         isLoading: false,
+        openCustomRange: false,
+        selectedStartDate: null,
+        selectedEndDate: null,
+
+        // State untuk menyimpan custom range data
+        customRangeData: {
+            start_date: null,
+            end_date: null
+        },
         
         // Data Lokasi (akan di-fetch dari API)
         locations: [],
@@ -258,11 +383,20 @@ function dashboardData() {
         
         // Methods
         async init() {
+            // Inisialisasi tanggal default
+            const today = new Date().toISOString().split('T')[0];
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+            const defaultStartDate = thirtyDaysAgo.toISOString().split('T')[0];
+
+            this.selectedStartDate = defaultStartDate;
+            this.selectedEndDate = today;
+            this.customRangeData.start_date = defaultStartDate;
+            this.customRangeData.end_date = today;
+
             await this.fetchLocations();
             await this.fetchDashboardData();
-            this.$nextTick(() => {
-                this.initChart();
-            });
+            await this.fetchInitialRecentTransactions();
         },
         
         // ✅ GUNAKAN URL YANG SUDAH ADA
@@ -271,7 +405,9 @@ function dashboardData() {
                 const response = await fetch('/mitrapanel/api/locations');
                 const data = await response.json();
                 
-                console.log('📍 Locations API Response:', data);
+                console.log('📍 FULL Locations API Response:', data);
+                console.log('📍 Locations array:', data.locations);
+                console.log('📍 First location:', data.locations[0]);
                 
                 if (data.success) {
                     this.locations = [
@@ -283,6 +419,10 @@ function dashboardData() {
                             transactionCount: loc.transaction_count || 0
                         }))
                     ];
+
+                    // Debug: Cek apakah ada location dengan id=0 di response
+                    const hasZeroId = data.locations.some(loc => loc.id === 0);
+                    console.log('📍 Has location with id=0 in API?', hasZeroId);
                 }
             } catch (error) {
                 console.error('Error fetching locations:', error);
@@ -290,59 +430,791 @@ function dashboardData() {
         },
         
         // ✅ GUNAKAN URL YANG SUDAH ADA
-         async fetchDashboardData() {
+        async fetchDashboardData() {
+            console.log('=== FETCH DASHBOARD DATA ===');
+            console.log('Requested period:', this.currentPeriod);
+            console.log('Selected location:', {
+                id: this.selectedLocation.id,
+                name: this.selectedLocation.name,
+                isAllLocations: this.selectedLocation.id === 0
+            });
+
             this.isLoading = true;
             try {
-                const params = new URLSearchParams({
-                    location_id: this.selectedLocation.id,
-                    period: this.currentPeriod
-                });
+                // Tentukan location_id berdasarkan endpoint
+                let apiLocationId = this.selectedLocation.id;
 
-                const response = await fetch(`/mitrapanel/api/dashboard-data?${params}`);
-                const data = await response.json();
+                // Untuk services endpoint, kita mungkin perlu ID yang berbeda
+                if (this.currentPeriod === 'custom_range' && this.selectedLocation.id === 0) {
+                    console.log('⚠️ Custom range + Semua Lokasi: Need special handling');
 
-                console.log('📊 Dashboard API Response:', data);
+                    // Option 1: Gunakan first available location ID
+                    if (this.locations.length > 1 && this.locations[1]) { // Skip "Semua Lokasi"
+                        apiLocationId = this.locations[1].id;
+                        console.log(`🔄 Using first available location ID: ${apiLocationId}`);
+                    }
 
-                if (data.success) {
-                    // ✅ Gunakan data dari API
-                    this.stats = data.stats;
-                    this.recentTransactions = data.recentTransactions;
-                    this.chartData = data.chartData;
-                    
-                    console.log('✅ Stats from API:', this.stats);
-                    console.log('✅ Recent Transactions from API:', this.recentTransactions); // ✅ DEBUG TRANSAKSI
-                    
-                    // ✅ Handle chart update dengan delay
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            this.updateChart();
-                        }, 100);
-                    });
-                } else {
-                    console.error('❌ API returned error:', data);
-                    this.getDefaultData(); // Fallback ke data default
+                    // Option 2: Fallback ke dashboard endpoint
+                    await this.fetchCustomRangeForAllLocations();
+                    return;
                 }
+
+                // Lanjutkan dengan API call biasa
+                if (this.currentPeriod === 'custom_range') {
+                    await this.fetchCustomRangeWithLocation(apiLocationId);
+                } else {
+                    await this.fetchRegularDashboardData(apiLocationId);
+                }
+
+                // Update chart
+                setTimeout(() => {
+                    this.updateChart();
+                }, 100);
+
             } catch (error) {
-                console.error('❌ Error fetching dashboard data:', error);
-                this.getDefaultData(); // Fallback ke data default
+                console.error('Error:', error);
+                this.getDefaultData();
             } finally {
                 this.isLoading = false;
             }
         },
+
+        // Fetch custom range dengan location yang tepat
+        async fetchCustomRangeWithLocation(locationId) {
+            console.log(`📊 Fetching custom range for location_id: ${locationId}`);
+
+            if (!this.selectedStartDate || !this.selectedEndDate) {
+                console.warn('Dates missing');
+                return;
+            }
+
+            try {
+                const params = new URLSearchParams({
+                    location_id: locationId,
+                    filter_type: 'custom_range',
+                    start_date: this.selectedStartDate,
+                    end_date: this.selectedEndDate
+                });
+
+                const response = await fetch(`/mitrapanel/lokasi/get-data?${params}`);
+                const data = await response.json();
+
+                console.log('📊 Services endpoint response:', {
+                    success: data.success,
+                    pending_bookings: data.summary?.pending_bookings,
+                    totalOmzet: data.summary?.totalOmzet,
+                    summary: data.summary
+                });
+
+                if (data.success) {
+                    // ⚠️ PERBAIKAN: Log pending bookings sebelum processing
+                    console.log('📌 PENDING BOOKINGS from API:', data.summary?.pending_bookings);
+
+                    // Gunakan function yang sudah didefinisikan
+                    this.processCustomRangeData(data);
+
+                    // ⚠️ DOUBLE CHECK: Setelah processing, log hasilnya
+                    console.log('📌 PENDING BOOKINGS after processing:', this.stats.pendingBookings);
+                } else {
+                    console.error('Services endpoint failed:', data.message);
+                    await this.fetchCustomRangeFallback(locationId);
+                }
+            } catch (error) {
+                console.error('Services endpoint error:', error);
+                await this.fetchCustomRangeFallback(locationId);
+            }
+        },
+
+        // ⚠️ TAMBAHKAN: Function khusus untuk fetch initial recent transactions
+        async fetchInitialRecentTransactions() {
+            // Hanya fetch jika recentTransactions masih kosong
+            if (this.recentTransactions.length === 0) {
+                console.log('🔄 Fetching initial recent transactions...');
+
+                try {
+                    // Gunakan endpoint yang sama TAPI tanpa filter
+                    const response = await fetch('/mitrapanel/api/dashboard-data?recent_only=true');
+                    const data = await response.json();
+
+                    if (data.success && data.recentTransactions) {
+                        // Simpan 5 transaksi terbaru
+                        this.recentTransactions = data.recentTransactions.slice(0, 5);
+                        console.log(`✅ Loaded ${this.recentTransactions.length} recent transactions`);
+                    }
+                } catch (error) {
+                    console.warn('Could not fetch recent transactions, using default:', error);
+                    // Gunakan default dari getDefaultData()
+                }
+            }
+        },
         
+        // ✅ FUNCTION KHUSUS UNTUK NON-CUSTOM RANGE (daily, monthly, yearly)
+        processRegularDashboardData(data) {
+            console.log('📊 Processing regular dashboard data');
+
+            // Update recent transactions jika masih kosong
+            if (this.recentTransactions.length === 0 && data.recentTransactions) {
+                this.recentTransactions = data.recentTransactions.slice(0, 5);
+            }
+
+            // Untuk non-custom range, hitung stats dari transactions
+            const transactionsForCalculation = data.recentTransactions || [];
+            this.calculateStatsFromTransactions(transactionsForCalculation, this.currentPeriod);
+
+            // ⚠️ PERBAIKAN: Jika API tidak memberikan chartData yang benar,
+            // GENERATE chart data dari transactions yang sudah di-filter
+            const filteredTransactions = this.filterTransactionsByPeriod(transactionsForCalculation, this.currentPeriod);
+
+            // Gunakan function yang sudah ada: generateCustomRangeChart() tapi adaptasi
+            // Kita bisa reuse function ini dengan sedikit modifikasi
+            this.generateChartForPeriod(filteredTransactions, this.currentPeriod);
+
+            console.log('✅ Regular data processed with chart generation');
+        },
+
+        generateChartForPeriod(transactions, period) {
+            if (!transactions || transactions.length === 0) {
+                console.log(`No transactions for ${period} chart`);
+                this.chartData[period] = { labels: [], data: [] };
+                return;
+            }
+
+            console.log(`Generating chart from ${transactions.length} transactions for ${period}`);
+
+            let labels = [];
+            let data = [];
+            const now = new Date();
+
+            if (period === 'custom_range') {
+                // Untuk custom range, gunakan logic yang sudah ada
+                this.generateCustomRangeChart(transactions);
+                return;
+            }
+
+            switch(period) {
+                case 'daily':
+                    // Group by jam (0-23)
+                    const hourlyData = Array(24).fill(0);
+                    const hourlyLabels = Array.from({length: 24}, (_, i) => `${i}:00`);
+
+                    transactions.forEach(transaction => {
+                        try {
+                            const transDate = new Date(transaction.date);
+                            const hour = transDate.getHours();
+                            hourlyData[hour]++;
+                        } catch (error) {
+                            console.warn('Error parsing transaction date:', error);
+                        }
+                    });
+
+                    labels = hourlyLabels;
+                    data = hourlyData;
+                    break;
+
+                case 'monthly':
+                    // Group by tanggal dalam bulan ini
+                    const currentYear = now.getFullYear();
+                    const currentMonth = now.getMonth();
+                    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+                    const dailyData = Array(daysInMonth).fill(0);
+                    const dailyLabels = Array.from({length: daysInMonth}, (_, i) => `${i + 1}`);
+
+                    transactions.forEach(transaction => {
+                        try {
+                            const transDate = new Date(transaction.date);
+                            if (transDate.getMonth() === currentMonth && transDate.getFullYear() === currentYear) {
+                                const day = transDate.getDate() - 1;
+                                if (day >= 0 && day < daysInMonth) {
+                                    dailyData[day]++;
+                                }
+                            }
+                        } catch (error) {
+                            console.warn('Error parsing transaction date:', error);
+                        }
+                    });
+
+                    labels = dailyLabels;
+                    data = dailyData;
+                    break;
+
+                case 'yearly':
+                    // Group by bulan (Jan-Des)
+                    const monthlyData = Array(12).fill(0);
+                    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+                    transactions.forEach(transaction => {
+                        try {
+                            const transDate = new Date(transaction.date);
+                            if (transDate.getFullYear() === now.getFullYear()) {
+                                const month = transDate.getMonth();
+                                monthlyData[month]++;
+                            }
+                        } catch (error) {
+                            console.warn('Error parsing transaction date:', error);
+                        }
+                    });
+
+                    labels = monthNames;
+                    data = monthlyData;
+                    break;
+            }
+
+            this.chartData[period] = {
+                labels: labels,
+                data: data
+            };
+
+            console.log(`✅ Generated ${period} chart:`, {
+                labels: labels.slice(0, 5), // Log first 5 labels
+                data: data.slice(0, 5),     // Log first 5 data points
+                total: data.reduce((sum, val) => sum + val, 0)
+            });
+        },
+
+        // Fallback menggunakan dashboard endpoint
+        async fetchCustomRangeFallback(locationId) {
+            console.log('🔄 Using dashboard endpoint fallback');
+
+            const params = new URLSearchParams({
+                location_id: locationId,
+                filter_type: 'custom_range',
+                start_date: this.selectedStartDate,
+                end_date: this.selectedEndDate
+            });
+
+            const response = await fetch(`/mitrapanel/api/dashboard-data?${params}`);
+            const data = await response.json();
+
+            if (data.success) {
+                this.generateCustomRangeChart(data.recentTransactions);
+                this.recentTransactions = data.recentTransactions || [];
+            } else {
+                console.error('Fallback also failed');
+                this.getDefaultData();
+            }
+        },
+
+        // Handle custom range untuk "Semua Lokasi"
+        async fetchCustomRangeForAllLocations() {
+            console.log('🌍 Fetching custom range for ALL locations');
+
+            // Karena services endpoint tidak support location_id=0,
+            // kita aggregate data dari semua locations
+
+            // 1. Dapatkan semua locations (selain "Semua Lokasi")
+            const specificLocations = this.locations.filter(loc => loc.id !== 0);
+
+            if (specificLocations.length === 0) {
+                console.log('No specific locations found');
+                this.getDefaultData();
+                return;
+            }
+
+            console.log(`Found ${specificLocations.length} specific locations`);
+
+            // 2. Fetch data untuk setiap location (bisa parallel)
+            const promises = specificLocations.map(loc =>
+                this.fetchLocationData(loc.id)
+            );
+
+            try {
+                const results = await Promise.all(promises);
+
+                // 3. Aggregate data
+                this.aggregateCustomRangeData(results);
+
+            } catch (error) {
+                console.error('Error aggregating location data:', error);
+                // Fallback ke first location
+                await this.fetchCustomRangeWithLocation(specificLocations[0].id);
+            }
+        },
+
+        // Fetch data untuk single location
+        async fetchLocationData(locationId) {
+            const params = new URLSearchParams({
+                location_id: locationId,
+                filter_type: 'custom_range',
+                start_date: this.selectedStartDate,
+                end_date: this.selectedEndDate
+            });
+
+            const response = await fetch(`/mitrapanel/lokasi/get-data?${params}`);
+            return response.json();
+        },
+
+        // Aggregate data dari multiple locations
+        aggregateCustomRangeData(results) {
+            const successfulResults = results.filter(r => r.success);
+
+            if (successfulResults.length === 0) {
+                console.log('No successful location data');
+                this.getDefaultData();
+                return;
+            }
+
+            console.log(`Aggregating data from ${successfulResults.length} locations`);
+
+            // Aggregate services
+            const allServices = [];
+            let totalOmzet = 0;
+
+            successfulResults.forEach(result => {
+                if (result.services) {
+                    allServices.push(...result.services);
+                }
+                if (result.summary?.totalOmzet) {
+                    totalOmzet += result.summary.totalOmzet;
+                }
+            });
+
+            // Process aggregated data
+            this.calculateStatsFromServices(allServices, { totalOmzet });
+            this.generateChartFromServices(allServices);
+
+            console.log('✅ Aggregated data for all locations:', {
+                totalServices: allServices.length,
+                totalOmzet: totalOmzet
+            });
+        },
+
+        // Function untuk fetch regular dashboard data
+        async fetchRegularDashboardData() {
+            const params = new URLSearchParams({
+                location_id: this.selectedLocation.id,
+                filter_type: this.currentPeriod
+            });
+
+            const response = await fetch(`/mitrapanel/api/dashboard-data?${params}`);
+            const data = await response.json();
+
+            console.log('📊 API Response for:', this.currentPeriod);
+            console.log('🔍 Has pending_bookings in response?', 'pending_bookings' in (data.summary || {}));
+
+            if (data.success) {
+                // ⚠️ PERIKSA: Jika API dashboard-data sudah ada pending_bookings
+                if (data.summary?.pending_bookings !== undefined) {
+                    console.log('📌 Using pending_bookings from API:', data.summary.pending_bookings);
+
+                    // Kalau ada, gunakan seperti custom range
+                    this.stats = {
+                        totalTransactions: data.stats?.totalTransactions || 0,
+                        totalRevenue: data.stats?.totalRevenue || 0,
+                        activeLocations: data.stats?.activeLocations || 1,
+                        pendingBookings: data.summary.pending_bookings // ⚠️ GUNAKAN INI
+                    };
+
+                    this.recentTransactions = data.recentTransactions || [];
+
+                } else {
+                    // Kalau tidak ada, hitung manual (seperti sebelumnya)
+                    this.processRegularDashboardData(data);
+                }
+
+            } else {
+                console.error('API error:', data);
+                this.getDefaultData();
+            }
+        },
+
+        // Hitung stats dari transactions
+        calculateStatsFromTransactions(transactions, period) {
+            if (!transactions || !Array.isArray(transactions)) {
+                console.log(`No transactions for ${period}`);
+                this.stats = {
+                    totalTransactions: 0,
+                    totalRevenue: 0,
+                    activeLocations: this.stats.activeLocations || 1,
+                    pendingBookings: 0  // ⚠️ SET KE 0 JIKA TIDAK ADA TRANSACTIONS
+                };
+                return;
+            }
+
+            console.log(`Calculating stats from ${transactions.length} transactions for ${period}`);
+
+            // Filter transactions berdasarkan period
+            const filteredTransactions = this.filterTransactionsByPeriod(transactions, period);
+
+            const totalTransactions = filteredTransactions.length;
+            const totalRevenue = filteredTransactions.reduce((sum, t) => sum + (t.amount || 0), 0);
+
+            // ⚠️ CRITICAL FIX: Hitung pending bookings dari filtered transactions
+            const pendingBookings = filteredTransactions.filter(t => {
+                // Check berbagai kemungkinan status pending
+                const status = (t.status || '').toLowerCase();
+                return status === 'pending' ||
+                       status === 'waiting' ||
+                       status === 'menunggu' ||
+                       status === 'process' ||
+                       status === 'processing';
+            }).length;
+
+            // Simpan stats dengan pendingBookings yang dihitung
+            this.stats = {
+                totalTransactions: totalTransactions,
+                totalRevenue: totalRevenue,
+                activeLocations: this.stats.activeLocations || 1,
+                pendingBookings: pendingBookings  // ⚠️ GUNAKAN YANG DIHITUNG
+            };
+
+            console.log(`📊 ${period} stats CALCULATED:`, {
+                transactions: totalTransactions,
+                revenue: totalRevenue,
+                pending: pendingBookings,
+                filteredTransactions: filteredTransactions.length
+            });
+        },
+
+        // Filter transactions berdasarkan period (jika backend tidak filter dengan benar)
+        filterTransactionsByPeriod(transactions, period) {
+            if (!transactions || transactions.length === 0) return [];
+
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth();
+            const currentDate = now.getDate();
+
+            return transactions.filter(transaction => {
+                try {
+                    const transactionDate = new Date(transaction.date);
+
+                    switch(period) {
+                        case 'daily':
+                            // Hari ini
+                            return transactionDate.getDate() === currentDate &&
+                                   transactionDate.getMonth() === currentMonth &&
+                                   transactionDate.getFullYear() === currentYear;
+
+                        case 'monthly':
+                            // Bulan ini
+                            return transactionDate.getMonth() === currentMonth &&
+                                   transactionDate.getFullYear() === currentYear;
+
+                        case 'yearly':
+                            // Tahun ini
+                            return transactionDate.getFullYear() === currentYear;
+
+                        default:
+                            return true;
+                    }
+                } catch (error) {
+                    console.warn('Error parsing transaction date:', transaction.date, error);
+                    return false;
+                }
+            });
+        },
+
+        // Calculate stats dari services array
+        calculateStatsFromServices(services, summary) {
+            if (!services || !Array.isArray(services)) {
+                console.log('No services data');
+                this.stats = {
+                    totalTransactions: 0,
+                    totalRevenue: 0,
+                    activeLocations: this.stats.activeLocations || 1,
+                    pendingBookings: 0
+                };
+                return;
+            }
+
+            console.log('📊 Calculating stats from services with summary:', summary);
+
+            // Hitung total transactions dari semua services
+            const totalTransactions = services.reduce((sum, service) => {
+                return sum + (service.transactions || 0);
+            }, 0);
+
+            // ⚠️ PERBAIKAN: Gunakan totalOmzet dari summary, bukan hitung ulang
+            const totalRevenue = summary?.totalOmzet || 0;
+
+            // ⚠️ PERBAIKAN: Ambil pending_bookings dari summary (sudah dihitung backend)
+            const pendingBookings = summary?.pending_bookings || 0;
+
+            // Update stats
+            this.stats = {
+                totalTransactions: totalTransactions,
+                totalRevenue: totalRevenue,
+                activeLocations: this.stats.activeLocations || 1,
+                pendingBookings: pendingBookings // ⚠️ GUNAKAN DARI SUMMARY
+            };
+
+            console.log('✅ Stats calculated:', {
+                totalTransactions: totalTransactions,
+                totalRevenue: totalRevenue,
+                pendingBookings: pendingBookings,
+                source: 'backend summary'
+            });
+        },
+
+        // Generate chart data dari services
+        generateChartFromServices(services) {
+            if (!services || services.length === 0) {
+                console.log('No services for chart');
+                this.chartData.custom_range = { labels: [], data: [] };
+                return;
+            }
+
+            console.log(`Generating chart from ${services.length} services`);
+
+            // Untuk chart, kita bisa menampilkan per service type
+            const labels = services.map(service => service.name);
+            const data = services.map(service => service.transactions || 0);
+
+            this.chartData.custom_range = {
+                labels: labels,
+                data: data
+            };
+
+            console.log('📈 Chart data from services:', {
+                labels: labels,
+                data: data,
+                totalTransactions: data.reduce((sum, val) => sum + val, 0)
+            });
+        },
+
+        // Update recent transactions format dari services
+        updateRecentTransactionsFromServices(services) {
+            if (!services || services.length === 0) {
+                this.recentTransactions = [];
+                return;
+            }
+
+            // Convert services ke transaction format untuk kompatibilitas
+            this.recentTransactions = services.map((service, index) => {
+                // Generate date based on current date minus index (untuk variety)
+                const date = new Date();
+                date.setDate(date.getDate() - index);
+
+                return {
+                    id: service.id || index + 1,
+                    date: this.formatDate(date),
+                    service: service.name,
+                    customer: 'Customer', // Placeholder, bisa diisi dari API lain
+                    amount: service.total || 0,
+                    status: 'success' // Default
+                };
+            });
+
+            console.log(`Converted ${services.length} services to transactions`);
+        },
+
+        generateCustomRangeChart(transactions) {
+            if (!transactions || transactions.length === 0) {
+                console.log('No transactions for custom range');
+                this.chartData.custom_range = { labels: [], data: [] };
+                return;
+            }
+
+            console.log(`Generating chart from ${transactions.length} transactions`);
+
+            // Group by date
+            const dateMap = {};
+
+            transactions.forEach(transaction => {
+                // Parse date dari format "12 Jan 2026"
+                const dateStr = transaction.date;
+                if (!dateMap[dateStr]) {
+                    dateMap[dateStr] = 0;
+                }
+                dateMap[dateStr]++;
+            });
+
+            // Sort dates
+            const sortedDates = Object.keys(dateMap).sort((a, b) => {
+                return new Date(a) - new Date(b);
+            });
+
+            // Prepare chart data
+            const labels = sortedDates;
+            const data = sortedDates.map(date => dateMap[date]);
+
+            this.chartData.custom_range = {
+                labels: labels,
+                data: data
+            };
+
+            console.log('Generated custom range chart data:', {
+                labels: labels,
+                data: data,
+                totalTransactions: data.reduce((sum, val) => sum + val, 0)
+            });
+        },
+
         // Handle location selection
         async selectLocation(location) {
+            console.log('📍 Location selected:', {
+                id: location.id,
+                name: location.name,
+                isAllLocations: location.id === 0
+            });
+
             this.selectedLocation = location;
             this.openLocationFilter = false;
+
+            // Simpan original location data
+            this.currentLocation = {
+                id: location.id,
+                name: location.name,
+                slug: location.slug
+            };
+
             await this.fetchDashboardData();
         },
         
         // Handle period change
         async changePeriod(period) {
             this.currentPeriod = period;
+            this.openCustomRange = false; // Tutup modal jika terbuka
+
+            // Reset ke default dates jika bukan custom range
+            if (period !== 'custom_range') {
+                this.selectedStartDate = null;
+                this.selectedEndDate = null;
+            }
+
             await this.fetchDashboardData();
         },
         
+        // Apply custom date range
+        applyCustomRange() {
+            if (!this.selectedStartDate || !this.selectedEndDate) {
+                alert('Silakan pilih tanggal mulai dan tanggal akhir');
+                return;
+            }
+
+            // Validasi: end date tidak boleh sebelum start date
+            if (new Date(this.selectedEndDate) < new Date(this.selectedStartDate)) {
+                alert('Tanggal akhir tidak boleh sebelum tanggal mulai');
+                return;
+            }
+
+            // Validasi: maksimal 365 hari
+            const daysDiff = this.calculateDaysDifference(this.selectedStartDate, this.selectedEndDate);
+            if (daysDiff > 365) {
+                alert('Maksimal rentang tanggal adalah 365 hari');
+                return;
+            }
+
+            this.currentPeriod = 'custom_range';
+            this.openCustomRange = false;
+
+            // Fetch data dengan custom range
+            this.fetchDashboardData();
+        },
+
+        // Generate chart data dari services array
+        generateChartDataFromServices(services) {
+            if (!services || !Array.isArray(services)) {
+                return { labels: [], data: [] };
+            }
+
+            return {
+                labels: services.map(service => service.name),
+                data: services.map(service => service.transactions || 0)
+            };
+        },
+
+        // Format date helper
+        formatDate(date) {
+            return date.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+            });
+        },
+
+        formatDateRange(startDate, endDate) {
+            if (!startDate || !endDate) return '';
+
+            const formatDate = (dateString) => {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric'
+                });
+            };
+
+            return `${formatDate(startDate)} - ${formatDate(endDate)}`;
+        },
+
+        // Hitung selisih hari
+        calculateDaysDifference(startDate, endDate) {
+            if (!startDate || !endDate) return 0;
+
+            const start = new Date(startDate);
+            const end = new Date(endDate);
+            const diffTime = Math.abs(end - start);
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        },
+
+        // Get period label untuk stats cards
+        getPeriodLabel() {
+            switch(this.currentPeriod) {
+                case 'daily':
+                    return 'Hari ini';
+                case 'monthly':
+                    return 'Bulan ini';
+                case 'yearly':
+                    return 'Tahun ini';
+                case 'custom_range':
+                    if (this.customRangeData.days_count) {
+                        return `${this.customRangeData.days_count} hari`;
+                    } else if (this.selectedStartDate && this.selectedEndDate) {
+                        const days = this.calculateDaysDifference(this.selectedStartDate, this.selectedEndDate);
+                        return `${days} hari`;
+                    }
+                    return 'Rentang kustom';
+                default:
+                    return 'Bulan ini';
+            }
+        },
+
+        // Get chart subtitle
+        getChartSubtitle() {
+            const now = new Date();
+
+            switch(this.currentPeriod) {
+                case 'daily':
+                    const today = now.toLocaleDateString('id-ID', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric'
+                    });
+                    return `Transaksi per jam pada ${today}`;
+
+                case 'monthly':
+                    const monthName = now.toLocaleDateString('id-ID', { month: 'long' });
+                    const year = now.getFullYear();
+                    return `Transaksi per tanggal di ${monthName} ${year}`;
+
+                case 'yearly':
+                    return `Transaksi per bulan di tahun ${now.getFullYear()}`;
+
+                case 'custom_range':
+                    if (this.customRangeData.start_date && this.customRangeData.end_date) {
+                        const start = this.formatDateDisplay(this.customRangeData.start_date);
+                        const end = this.formatDateDisplay(this.customRangeData.end_date);
+                        return `Transaksi ${start} - ${end}`;
+                    }
+                    return 'Transaksi dalam rentang waktu yang dipilih';
+
+                default:
+                    return 'Visualisasi transaksi';
+            }
+        },
+
+        // Helper untuk format date display
+        formatDateDisplay(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short'
+            });
+        },
+
         formatCurrency(amount) {
             return new Intl.NumberFormat('id-ID', {
                 style: 'currency',
@@ -358,23 +1230,38 @@ function dashboardData() {
                 return;
             }
             
-            // ✅ Hancurkan chart existing jika ada
+            // Destroy existing chart
             if (this.chart) {
                 this.chart.destroy();
             }
             
-            const currentData = this.chartData[this.currentPeriod];
+            // Get data based on period
+            let chartData;
+            if (this.currentPeriod === 'custom_range') {
+                chartData = this.chartData.custom_range || { labels: [], data: [] };
+            } else {
+                chartData = this.chartData[this.currentPeriod] || this.chartData.monthly || { labels: [], data: [] };
+            }
+
+            // Check if we have data
+            if (!chartData.labels || chartData.labels.length === 0 ||
+                !chartData.data || chartData.data.length === 0) {
+                console.warn('No chart data available, showing empty state');
+                this.renderEmptyChart(ctx, this.currentPeriod);
+                return;
+            }
             
-            console.log('🔄 Initializing chart with data:', currentData);
+            // ⚠️ PERBAIKAN: Customize X-axis ticks berdasarkan period
+            const xAxisConfig = this.getXAxisConfig();
             
             try {
                 this.chart = new Chart(ctx, {
                     type: 'line',
                     data: {
-                        labels: currentData.labels,
+                        labels: chartData.labels,
                         datasets: [{
-                            label: 'Jumlah Transaksi',
-                            data: currentData.data,
+                            label: this.getChartLabel(),
+                            data: chartData.data,
                             borderColor: 'rgb(59, 130, 246)',
                             backgroundColor: 'rgba(59, 130, 246, 0.1)',
                             tension: 0.4,
@@ -415,8 +1302,19 @@ function dashboardData() {
                                 cornerRadius: 8,
                                 displayColors: false,
                                 callbacks: {
-                                    label: function(context) {
-                                        return context.parsed.y + ' transaksi';
+                                    label: (context) => {
+                                        let label = `${context.parsed.y} transaksi`;
+
+                                        // Custom tooltip label berdasarkan period
+                                        if (this.currentPeriod === 'daily') {
+                                            label = `${context.parsed.y} transaksi jam ${context.label}`;
+                                        } else if (this.currentPeriod === 'monthly') {
+                                            label = `${context.parsed.y} transaksi tanggal ${context.label}`;
+                                        } else if (this.currentPeriod === 'yearly') {
+                                            label = `${context.parsed.y} transaksi bulan ${context.label}`;
+                                        }
+
+                                        return label;
                                     }
                                 }
                             }
@@ -432,20 +1330,31 @@ function dashboardData() {
                                 },
                                 grid: {
                                     color: 'rgba(0, 0, 0, 0.05)'
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Jumlah Transaksi',
+                                    font: {
+                                        size: 12,
+                                        weight: '600'
+                                    }
                                 }
                             },
                             x: {
-                                ticks: {
-                                    font: {
-                                        size: 11
-                                    }
-                                },
+                                ticks: xAxisConfig.ticks,
                                 grid: {
                                     display: false
+                                },
+                                title: {
+                                    display: true,
+                                    text: xAxisConfig.title,
+                                    font: {
+                                        size: 12,
+                                        weight: '600'
+                                    }
                                 }
                             }
                         },
-                        // ✅ TAMBAHKAN: Prevent re-render loops
                         animation: {
                             duration: 300,
                             easing: 'linear'
@@ -453,53 +1362,275 @@ function dashboardData() {
                     }
                 });
                 
-                console.log('✅ Chart initialized successfully');
+                console.log('✅ Chart initialized for period:', this.currentPeriod);
             } catch (error) {
-                console.error('❌ Chart initialization error:', error);
+                console.error('Chart error:', error);
+                this.renderErrorChart(ctx, error.message);
             }
         },
         
+        // ⚠️ TAMBAHKAN: Helper untuk X-axis config
+        getXAxisConfig() {
+            const config = {
+                ticks: {
+                    maxRotation: 45,
+                    minRotation: 45,
+                    font: {
+                        size: 11
+                    }
+                },
+                title: 'Periode'
+            };
+
+            switch(this.currentPeriod) {
+                case 'daily':
+                    config.ticks.callback = function(value, index) {
+                        // Tampilkan setiap 3 jam untuk menghindari overcrowding
+                        return index % 3 === 0 ? value : '';
+                    };
+                    config.title = 'Jam (0-23)';
+                    break;
+
+                case 'monthly':
+                    config.ticks.callback = function(value, index) {
+                        // Tampilkan setiap 5 tanggal
+                        return (index % 5 === 0 || index === 0) ? `Tgl ${value}` : '';
+                    };
+                    config.title = 'Tanggal';
+                    break;
+
+                case 'yearly':
+                    config.ticks.maxRotation = 0;
+                    config.ticks.minRotation = 0;
+                    config.title = 'Bulan';
+                    break;
+
+                case 'custom_range':
+                    config.ticks.callback = function(value, index) {
+                        // Untuk custom range, tampilkan semua label
+                        return value;
+                    };
+                    config.title = 'Tanggal';
+                    break;
+            }
+
+            return config;
+        },
+
+        renderEmptyChart(ctx, period) {
+            const ctx2d = ctx.getContext('2d');
+            ctx2d.clearRect(0, 0, ctx.width, ctx.height);
+
+            ctx2d.fillStyle = '#f9fafb';
+            ctx2d.fillRect(0, 0, ctx.width, ctx.height);
+
+            ctx2d.font = '16px system-ui';
+            ctx2d.fillStyle = '#6b7280';
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+
+            let message = 'Tidak ada data transaksi';
+            if (period === 'custom_range') {
+                message = 'Tidak ada data transaksi untuk rentang tanggal yang dipilih';
+            }
+
+            ctx2d.fillText(message, ctx.width / 2, ctx.height / 2);
+
+            // Add subtitle
+            ctx2d.font = '14px system-ui';
+            ctx2d.fillStyle = '#9ca3af';
+            ctx2d.fillText('Pilih rentang tanggal lain atau coba filter berbeda',
+                           ctx.width / 2, ctx.height / 2 + 30);
+        },
+
         updateChart() {
+            console.log('📊 updateChart called for period:', this.currentPeriod);
+
             if (!this.chart) {
                 console.log('📊 No chart instance, initializing...');
                 this.initChart();
                 return;
             }
             
-            const data = this.chartData[this.currentPeriod];
+            // Dapatkan data berdasarkan period
+            let data;
+            if (this.currentPeriod === 'custom_range') {
+                data = this.chartData.custom_range || { labels: [], data: [] };
+            } else {
+                data = this.chartData[this.currentPeriod] || this.chartData.monthly || { labels: [], data: [] };
+            }
             
-            // ✅ Cek apakah data benar-benar berubah
-            const labelsChanged = JSON.stringify(this.chart.data.labels) !== JSON.stringify(data.labels);
-            const dataChanged = JSON.stringify(this.chart.data.datasets[0].data) !== JSON.stringify(data.data);
+            console.log('📊 Data for update:', {
+                period: this.currentPeriod,
+                labels: data.labels?.length || 0,
+                data: data.data?.length || 0,
+                currentLabels: this.chart.data.labels?.length || 0,
+                currentData: this.chart.data.datasets?.[0]?.data?.length || 0
+            });
             
-            if (!labelsChanged && !dataChanged) {
-                console.log('📊 No data changes, skipping chart update');
+            // Cek apakah data kosong
+            if (!data.labels?.length || !data.data?.length) {
+                console.warn('⚠️ No data to update, destroying chart');
+                if (this.chart) {
+                    this.chart.destroy();
+                    this.chart = null;
+                }
+                // Render empty state langsung
+                this.renderEmptyChartDirectly();
                 return;
             }
             
-            console.log('🔄 Updating chart with new data:', data);
+            // Cek apakah data benar-benar berubah
+            try {
+                const labelsChanged = JSON.stringify(this.chart.data.labels) !== JSON.stringify(data.labels);
+                const dataChanged = JSON.stringify(this.chart.data.datasets[0].data) !== JSON.stringify(data.data);
+
+                if (!labelsChanged && !dataChanged) {
+                    console.log('📊 No data changes, skipping chart update');
+                    return;
+                }
+            } catch (error) {
+                console.warn('⚠️ Error comparing data, forcing update:', error);
+            }
+
+            console.log('🔄 Updating chart with new data');
             
             try {
-                // ✅ Update data
-                this.chart.data.labels = data.labels;
-                this.chart.data.datasets[0].data = data.data;
+                // SIMPLE FIX: Destroy dan buat chart baru (lebih aman)
+                if (this.chart) {
+                    this.chart.destroy();
+                    this.chart = null;
+                }
                 
-                // ✅ Update dengan options yang aman
-                this.chart.update({
-                    duration: 300,
-                    lazy: true, // ✅ Prevent aggressive updates
-                    easing: 'easeOutQuart'
-                });
+                // Tunggu sedikit lalu init chart baru
+                setTimeout(() => {
+                    this.initChart();
+                }, 50);
                 
-                console.log('✅ Chart updated successfully');
             } catch (error) {
                 console.error('❌ Chart update error:', error);
-                // Fallback: destroy and reinit
-                this.chart.destroy();
-                this.chart = null;
-                this.$nextTick(() => {
-                    this.initChart();
-                });
+
+                // Hancurkan chart yang error
+                if (this.chart) {
+                    this.chart.destroy();
+                    this.chart = null;
+                }
+
+                // Render error state
+                this.renderErrorState();
+            }
+        },
+
+        // TAMBAHKAN helper functions
+        renderEmptyChartDirectly() {
+            const ctx = document.getElementById('transactionChart');
+            if (!ctx) return;
+
+            const ctx2d = ctx.getContext('2d');
+            ctx2d.clearRect(0, 0, ctx.width, ctx.height);
+
+            ctx2d.fillStyle = '#f9fafb';
+            ctx2d.fillRect(0, 0, ctx.width, ctx.height);
+
+            ctx2d.font = '16px system-ui';
+            ctx2d.fillStyle = '#6b7280';
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+
+            let message = 'Tidak ada data transaksi';
+            if (this.currentPeriod === 'custom_range') {
+                message = 'Tidak ada data transaksi untuk rentang tanggal yang dipilih';
+            }
+
+            ctx2d.fillText(message, ctx.width / 2, ctx.height / 2);
+        },
+
+        renderErrorState() {
+            const ctx = document.getElementById('transactionChart');
+            if (!ctx) return;
+
+            const ctx2d = ctx.getContext('2d');
+            ctx2d.clearRect(0, 0, ctx.width, ctx.height);
+
+            ctx2d.fillStyle = '#fef2f2';
+            ctx2d.fillRect(0, 0, ctx.width, ctx.height);
+
+            ctx2d.font = '16px system-ui';
+            ctx2d.fillStyle = '#dc2626';
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+            ctx2d.fillText('Error loading chart', ctx.width / 2, ctx.height / 2 - 20);
+
+            ctx2d.font = '14px system-ui';
+            ctx2d.fillStyle = '#9ca3af';
+            ctx2d.fillText('Silakan refresh halaman atau coba filter lain',
+                           ctx.width / 2, ctx.height / 2 + 20);
+        },
+
+        //  PROCESS CUSTOM RANGE DATA DARI SERVICES ENDPOINT
+        processCustomRangeData(data) {
+            console.log('🔧 Processing custom range data from services');
+
+            // ⚠️ PERBAIKAN PASTI: Ambil pending_bookings langsung dari API
+            const pendingBookings = data.summary?.pending_bookings || 0;
+
+            // Hitung total transactions dari services
+            const totalTransactions = data.services?.reduce((sum, service) => {
+                return sum + (service.transactions || 0);
+            }, 0) || 0;
+
+            // Ambil total revenue dari summary
+            const totalRevenue = data.summary?.totalOmzet || 0;
+
+            // ⚠️ SET STATS DENGAN BENAR
+            this.stats = {
+                totalTransactions: totalTransactions,
+                totalRevenue: totalRevenue,
+                activeLocations: this.stats.activeLocations || 1,
+                pendingBookings: pendingBookings // ⚠️ INI YANG BENAR
+            };
+
+            console.log('✅ Stats set from API:', {
+                pendingBookings: pendingBookings,
+                source: 'summary.pending_bookings'
+            });
+
+            // Generate chart
+            this.generateChartFromServices(data.services);
+
+            // Update custom range info
+            this.customRangeData = {
+                start_date: this.selectedStartDate,
+                end_date: this.selectedEndDate,
+                days_count: data.date_range?.days_count || 0
+            };
+        },
+
+        // Check if transaction is pending
+        isTransactionPending(transaction) {
+            const status = (transaction.status || '').toLowerCase();
+            return status === 'pending' ||
+                   status === 'waiting' ||
+                   status === 'menunggu' ||
+                   status === 'process' ||
+                   status === 'processing' ||
+                   status === 'review' ||
+                   status === 'diproses';
+        },
+
+
+        getChartLabel() {
+            switch(this.currentPeriod) {
+                case 'daily':
+                    return 'Transaksi Hari Ini';
+                case 'monthly':
+                    return 'Transaksi Bulan Ini';
+                case 'yearly':
+                    return 'Transaksi Tahun Ini';
+                case 'custom_range':
+                    return 'Transaksi Rentang Kustom';
+                default:
+                    return 'Jumlah Transaksi';
             }
         },
         
@@ -516,22 +1647,70 @@ function dashboardData() {
         },
         
         getDefaultData() {
-            this.stats = {
-                totalTransactions: 156,
-                totalRevenue: 45750000,
-                activeLocations: 5,
-                pendingBookings: 8
-            };
+            console.log(`🔄 Getting default data for period: ${this.currentPeriod}`);
             
-            this.recentTransactions = [
-                { id: 1, date: '07 Oct 2024', service: 'Private Office', customer: 'PT Maju Jaya', amount: 5000000, status: 'success' },
-                { id: 2, date: '06 Oct 2024', service: 'Meeting Room', customer: 'CV Sukses Bersama', amount: 750000, status: 'success' },
-                { id: 3, date: '06 Oct 2024', service: 'Coworking Space', customer: 'John Doe', amount: 500000, status: 'pending' },
-                { id: 4, date: '05 Oct 2024', service: 'Virtual Office', customer: 'PT Digital Solusi', amount: 2500000, status: 'success' },
-                { id: 5, date: '05 Oct 2024', service: 'Event Space', customer: 'Yayasan Pendidikan', amount: 8000000, status: 'success' }
-            ];
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth();
+            const currentDate = now.getDate();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             
-            this.getDefaultChartData();
+            // Untuk period tertentu, berikan data default yang sesuai
+            switch(this.currentPeriod) {
+                case 'daily':
+                    this.stats = {
+                        totalTransactions: 0,
+                        totalRevenue: 0,
+                        activeLocations: this.stats.activeLocations || 1,
+                        pendingBookings: 0
+                    };
+                    // Chart per jam
+                    this.chartData.daily = {
+                        labels: Array.from({length: 24}, (_, i) => `${i}:00`),
+                        data: Array(24).fill(0)
+                    };
+                    break;
+
+                case 'yearly':
+                    this.stats = {
+                        totalTransactions: 0,
+                        totalRevenue: 0,
+                        activeLocations: this.stats.activeLocations || 1,
+                        pendingBookings: 0
+                    };
+                    // Chart per bulan
+                    this.chartData.yearly = {
+                        labels: monthNames,
+                        data: Array(12).fill(0)
+                    };
+                    break;
+
+                case 'custom_range':
+                    // Untuk custom range, kita sudah handle di function lain
+                    break;
+
+                default: // monthly
+                    this.stats = {
+                        totalTransactions: 156,
+                        totalRevenue: 45750000,
+                        activeLocations: 5,
+                        pendingBookings: 8
+                    };
+
+                    // ⚠️ PERBAIKAN: Chart per tanggal, bukan per bulan
+                    this.chartData.monthly = {
+                        labels: Array.from({length: daysInMonth}, (_, i) => `${i + 1}`),
+                        data: Array(daysInMonth).fill(0)
+                    };
+
+                    // Tambahkan beberapa data dummy untuk demo
+                    this.chartData.monthly.data[4] = 5;    // 5 transaksi di tanggal 5
+                    this.chartData.monthly.data[15] = 8;   // 8 transaksi di tanggal 16
+                    this.chartData.monthly.data[25] = 3;   // 3 transaksi di tanggal 26
+
+                    break;
+            }
         },
         
         getDefaultChartData() {
@@ -547,6 +1726,10 @@ function dashboardData() {
                 yearly: {
                     labels: ['2020', '2021', '2022', '2023', '2024'],
                     data: [450, 620, 780, 890, 950]
+                },
+                custom_range: {
+                    labels: [],
+                    data: []
                 }
             };
         }

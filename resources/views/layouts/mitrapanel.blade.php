@@ -52,7 +52,7 @@
     {{-- CONTENT WRAPPER --}}
     {{-- md:ml-64: Margin kiri HARUS SAMA dengan lebar sidebar (w-64) --}}
     {{-- ========================================================== --}}
-    <div class="content-wrapper md:ml-60 pb-20 md:pb-0">
+    <div class="content-wrapper md:ml-64 pb-20 md:pb-0">
         
         {{-- HEADER PROFIL (sticky di atas) --}}
         <header class="sticky top-0 z-40">
@@ -96,6 +96,7 @@
         </main>
     </div>
 
+    @include('components.toast')
     @stack('scripts')
 </body>
 </html>
