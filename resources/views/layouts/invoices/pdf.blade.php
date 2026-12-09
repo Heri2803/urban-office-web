@@ -1,3 +1,6 @@
+@php
+    $isCafeOrder = ($transaction->room_type ?? '') === 'Cafe Order';
+@endphp
 <!DOCTYPE html>
 <html>
 <head>
@@ -19,7 +22,7 @@
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             font-size: 12px;
-            line-height: 1.6;
+            line-height: 1.5;
             background: transparent;
             margin: 0;
             padding: 0;
@@ -45,7 +48,7 @@
 
         .print-container {
             max-width: 210mm;
-            min-height: 297mm;
+            min-height: {{ $isCafeOrder ? 'auto' : '297mm' }};
             margin: 0 auto;
             background: transparent;
             position: relative;
@@ -56,7 +59,7 @@
         .content-wrapper {
             position: relative;
             z-index: 1;
-            padding: 180px 50px 150px 50px;
+            padding: {{ $isCafeOrder ? '168px 50px 135px 50px' : '180px 50px 150px 50px' }};
         }
 
         /* ===== INFO SECTION ===== */
@@ -310,6 +313,38 @@
         .page-2 .invoice-details {
             margin-top: 0 !important;
         }
+
+        @if($isCafeOrder)
+        .info-section-table {
+            margin-bottom: 14px;
+        }
+        .info-row {
+            margin-bottom: 4px;
+            font-size: 12px;
+        }
+        .service-title {
+            padding: 10px 16px;
+            font-size: 13px;
+        }
+        .details-table {
+            margin-bottom: 16px;
+        }
+        .details-table td {
+            padding: 8px 16px;
+            font-size: 12px;
+        }
+        .cafe-note-box {
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            border-radius: 6px;
+            font-size: 11px;
+            color: #555;
+            line-height: 1.5;
+            page-break-inside: avoid;
+        }
+        @endif
     </style>
 </head>
 <body>
@@ -378,6 +413,21 @@
                                 {{ date('d F Y', strtotime($transaction->created_at ?? now())) }}
                             </span>
                         </div>
+
+                        @php
+                            $resolvedInvoice = $invoice ?? $transaction->invoice ?? null;
+                            $pdfExpiryFormatted = $resolvedInvoice?->expiryReminderMeta()['formatted_at']
+                                ?? ($transaction->status === 'pending' ? $transaction->effectiveExpiredAt()?->format('d/m/Y H:i') : null);
+                        @endphp
+                        @if($pdfExpiryFormatted)
+                        <div class="info-row">
+                            <span class="info-label" style="color: #b45309;">Berlaku s/d</span>
+                            <span class="colon-separator"> : </span>
+                            <span class="info-value" style="color: #b45309; font-weight: bold;">
+                                {{ $pdfExpiryFormatted }}
+                            </span>
+                        </div>
+                        @endif
                     </td>
                 </tr>
             </table>
@@ -386,6 +436,7 @@
             <div class="service-title" style="text-align: center;">
                 @php
                     $roomType = $transaction->room_type ?? '';
+                    $isStandaloneLegalitas = $roomType === 'Layanan Legalitas';
                     $serviceCategoryName = '';
 
                     if ($transaction->serviceCategory && !empty($transaction->serviceCategory->name)) {
@@ -400,20 +451,120 @@
                         $finalText .= " ({$serviceCategoryName})";
                     }
 
+                    $bundlingAmount = (float) ($transaction->bundling_amount ?? 0);
+                    $bundlingServiceName = $transaction->bundlingNotarisService->name ?? 'Pendirian Badan Usaha';
+                    if ($bundlingAmount > 0 && !$isStandaloneLegalitas) {
+                        $finalText .= " + Bundling {$bundlingServiceName}";
+                    }
+
                     $locationName = $transaction->location->name ?? $transaction->city->name ?? 'MERR';
                 @endphp
 
-                Pembayaran Sewa <strong>{{ $finalText }}</strong>
+                @if($isCafeOrder)
+                    Pesanan <strong>Urban Cafe</strong>
+                @elseif($isStandaloneLegalitas)
+                    Pembayaran <strong>Add-on Legalitas</strong>
+                @else
+                    Pembayaran Sewa <strong>{{ $finalText }}</strong>
+                @endif
                 <span>di {{ $locationName }}</span>
             </div>
 
             {{-- ===== DETAILS TABLE ===== --}}
+            @if($isCafeOrder)
+            @php
+                $cafeNotes = trim((string) ($transaction->notes ?? ''));
+                $cafeSubtotal = ($transaction->lunches && $transaction->lunches->count() > 0)
+                    ? (int) $transaction->lunches->sum('subtotal')
+                    : (int) ($transaction->lunch_total ?? $transaction->gross_amount);
+                $cafeVoucherDiscount = max(
+                    (int) ($transaction->bonus_discount ?? 0),
+                    (int) ($transaction->discount_amount ?? 0),
+                    max(0, $cafeSubtotal - (int) $transaction->gross_amount)
+                );
+                $cafePayable = max(0, (int) $transaction->gross_amount);
+            @endphp
+            <table class="details-table">
+                <tr>
+                    <td>Kode Pesanan</td>
+                    <td>{{ $transaction->order_id }}</td>
+                </tr>
+                <tr>
+                    <td>Waktu Pesanan</td>
+                    <td>{{ \Carbon\Carbon::parse($transaction->created_at ?? now())->timezone('Asia/Jakarta')->format('d F Y, H:i') }} WIB</td>
+                </tr>
+                @if($cafeNotes !== '')
+                <tr>
+                    <td>Keterangan / Pengantaran</td>
+                    <td>{{ $cafeNotes }}</td>
+                </tr>
+                @endif
+
+                @if($transaction->lunches && $transaction->lunches->count() > 0)
+                    <tr class="lunch-header">
+                        <td colspan="2">Rincian Pesanan Makanan &amp; Minuman</td>
+                    </tr>
+                    @foreach($transaction->lunches as $lunch)
+                        @php
+                            $lunchName = $lunch->lunchOption->name ?? 'Menu Cafe';
+                            $quantity  = (int) ($lunch->quantity ?? 1);
+                            $unitPrice = (int) ($lunch->unit_price ?? 0);
+                            $subtotal  = (int) ($lunch->subtotal ?? ($quantity * $unitPrice));
+                        @endphp
+                        <tr>
+                            <td>
+                                <strong>{{ $lunchName }}</strong><br>
+                                <small style="color: #666; font-size: 11px;">{{ $quantity }} x Rp. {{ number_format($unitPrice, 0, ',', '.') }}</small>
+                            </td>
+                            <td style="vertical-align: middle;">
+                                Rp. {{ number_format($subtotal, 0, ',', '.') }}
+                            </td>
+                        </tr>
+                    @endforeach
+                @endif
+
+                <tr class="subtotal-row">
+                    <td>Subtotal Pesanan</td>
+                    <td>Rp. {{ number_format($cafeSubtotal, 0, ',', '.') }}</td>
+                </tr>
+
+                @if($cafeVoucherDiscount > 0)
+                <tr>
+                    <td style="color: #047857; font-weight: 600;">Potongan Voucher Minuman Cafe</td>
+                    <td style="color: #047857; font-weight: 600;">- Rp. {{ number_format($cafeVoucherDiscount, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+
+                <tr class="total-row">
+                    <td>Total Pembayaran</td>
+                    <td>
+                        Rp. {{ number_format($cafePayable, 0, ',', '.') }}
+                        <span class="status-badge status-{{ strtolower($transaction->status) }}">
+                            {{ ucfirst(str_replace('_', ' ', $transaction->status)) }}
+                        </span>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="cafe-note-box">
+                <strong>Catatan:</strong> Invoice ini diterbitkan secara otomatis oleh sistem Urban Office dan sah tanpa tanda tangan. Simpan invoice ini sebagai bukti transaksi pesanan Urban Cafe Anda.
+            </div>
+            @else
             <table class="details-table">
 
+                @if(!$isStandaloneLegalitas)
                 <tr>
                     <td>Perjanjian Sewa</td>
                     <td>{{ $transaction->order_id }}</td>
                 </tr>
+                @endif
+
+                @if($isStandaloneLegalitas && $transaction->parentTransaction?->invoice)
+                <tr>
+                    <td>Referensi Invoice Induk</td>
+                    <td>{{ $transaction->parentTransaction->invoice->invoice_number }}</td>
+                </tr>
+                @endif
 
                 @if($transaction->room_id && $transaction->room)
                 <tr>
@@ -427,19 +578,16 @@
                 </tr>
                 @endif
 
+                @php
+                    $invoicePeriod = $transaction->invoiceRentalPeriod();
+                @endphp
+
+                @if(!$isStandaloneLegalitas)
                 {{-- Tanggal & Waktu Mulai --}}
                 <tr>
                     <td>Tanggal dan Waktu Mulai</td>
                     <td>
-                        @php
-                            $startDate = $transaction->booking_date ?? now();
-                            $startTime = $transaction->start_time ?? null;
-                            $startFormatted = date('d F Y', strtotime($startDate));
-                            if ($startTime) {
-                                $startFormatted .= ' ' . date('H:i', strtotime($startTime));
-                            }
-                        @endphp
-                        {{ $startFormatted }}
+                        {{ $invoicePeriod['start_formatted'] }}
                     </td>
                 </tr>
 
@@ -447,64 +595,12 @@
                 <tr>
                     <td>Durasi Sewa</td>
                     <td>
-                        @php
-                            $duration     = 0;
-                            $durationUnit = '';
-                            $durationText = '';
-
-                            if ($transaction->tahun && $transaction->tahun > 0) {
-                                $duration     = $transaction->tahun;
-                                $durationUnit = 'Tahun';
-                            } elseif ($transaction->bulan && $transaction->bulan > 0) {
-                                $duration     = $transaction->bulan;
-                                $durationUnit = 'Bulan';
-                            } elseif ($transaction->minggu && $transaction->minggu > 0) {
-                                $duration     = $transaction->minggu;
-                                $durationUnit = 'Minggu';
-                            } elseif ($transaction->hari && $transaction->hari > 0) {
-                                $duration     = $transaction->hari;
-                                $durationUnit = 'Hari';
-                            } elseif ($transaction->jam && $transaction->jam > 0) {
-                                $duration     = $transaction->jam;
-                                $durationUnit = 'Jam';
-                            }
-
-                            $endDate           = $startDate;
-                            $endTimeFormatted  = '';
-
-                            if ($duration > 0 && $durationUnit) {
-                                switch ($durationUnit) {
-                                    case 'Tahun':
-                                        $endDate = date('d F Y', strtotime($startDate . " + {$duration} years"));
-                                        break;
-                                    case 'Bulan':
-                                        $endDate = date('d F Y', strtotime($startDate . " + {$duration} months"));
-                                        break;
-                                    case 'Minggu':
-                                        $endDate = date('d F Y', strtotime($startDate . " + {$duration} weeks"));
-                                        break;
-                                    case 'Hari':
-                                        $endDate = date('d F Y', strtotime($startDate . " + {$duration} days"));
-                                        break;
-                                    case 'Jam':
-                                        if ($startTime) {
-                                            $endTime          = date('H:i', strtotime($startTime . " + {$duration} hours"));
-                                            $endTimeFormatted = ' ' . $endTime;
-                                        }
-                                        $endDate = date('d F Y', strtotime($startDate)) . $endTimeFormatted;
-                                        break;
-                                }
-
-                                $durationText = "{$duration} {$durationUnit}";
-                            }
-                        @endphp
-
-                        @if($duration > 0)
-                            {{ $durationText }}
-                            @if($durationUnit != 'Jam')
+                        @if($invoicePeriod['duration'] > 0)
+                            {{ $invoicePeriod['duration_text'] }}
+                            @if($invoicePeriod['show_end_date'])
                                 <br>
                                 <small style="color: #666; font-size: 11px;">
-                                    (Berakhir: {{ $endDate }})
+                                    (Berakhir: {{ $invoicePeriod['end_formatted'] }})
                                 </small>
                             @endif
                         @else
@@ -512,17 +608,29 @@
                         @endif
                     </td>
                 </tr>
+                @endif
+
+                @php
+                    $rawNotes = trim((string) ($transaction->notes ?? ''));
+                    $pdfNotes = $rawNotes;
+                    if ($isStandaloneLegalitas && $rawNotes !== '') {
+                        $pdfNotes = trim((string) preg_replace('/\s*\(Ref:\s*[^)]+\)\s*/i', '', $rawNotes));
+                        if (str_starts_with($pdfNotes, 'Add-on Legalitas:')) {
+                            $pdfNotes = '';
+                        }
+                    }
+                @endphp
 
                 {{-- Catatan & Coffee Break --}}
-                @if($transaction->coffee_break || $transaction->notes)
+                @if($transaction->coffee_break || $pdfNotes !== '')
                 <tr>
                     <td>Keterangan Tambahan</td>
                     <td>
                         @if($transaction->coffee_break)
                             <strong>Coffee Break:</strong> {{ $transaction->coffee_break }}<br>
                         @endif
-                        @if($transaction->notes)
-                            <strong>Catatan:</strong> {{ $transaction->notes }}
+                        @if($pdfNotes !== '')
+                            <strong>Catatan:</strong> {{ $pdfNotes }}
                         @endif
                     </td>
                 </tr>
@@ -562,38 +670,86 @@
                     @endif
                 @endif
 
-                {{-- Biaya Sewa --}}
-                <tr>
-                    <td>Total Biaya Sewa</td>
-                    <td>
-                        @php
-                            $sewaAmount = $transaction->gross_amount - ($transaction->deposit ?? 0);
-                            if (($transaction->lunch_total ?? 0) > 0) {
-                                $sewaAmount = $transaction->gross_amount - ($transaction->deposit ?? 0) - $transaction->lunch_total;
-                            }
-                            $sewaAmount = max(0, $sewaAmount);
-                        @endphp
-                        Rp. {{ number_format($sewaAmount, 0, ',', '.') }}
-                    </td>
-                </tr>
-
-                {{-- Deposit (hanya Virtual Office / Private Office) --}}
+                {{-- Tentukan dulu apakah deposit berlaku untuk transaksi ini --}}
                 @php
-                    $showDeposit  = false;
-                    $roomTypeLower = strtolower($transaction->room_type ?? '');
+                    $showDeposit   = false;
+                    $roomTypeLower  = strtolower($transaction->room_type ?? '');
 
-                    if (in_array($roomTypeLower, ['virtual office', 'private office', 'virtual', 'private'])) {
+                    if (in_array($roomTypeLower, ['virtual office', 'private office', 'virtual', 'private', 'sharing room', 'sharing'])) {
                         $showDeposit = true;
                     }
 
                     if ($transaction->serviceCategory) {
                         $categoryName = strtolower($transaction->serviceCategory->name ?? '');
-                        if (strpos($categoryName, 'virtual') !== false || strpos($categoryName, 'private') !== false) {
+                        if (strpos($categoryName, 'virtual') !== false || strpos($categoryName, 'private') !== false || strpos($categoryName, 'sharing') !== false) {
                             $showDeposit = true;
                         }
                     }
+
+                    // Safety net: jika ada nilai deposit, selalu rincikan & hitung dengan benar,
+                    // apa pun tipe ruangannya, agar deposit tidak pernah "termakan" di perhitungan.
+                    if (($transaction->deposit ?? 0) > 0) {
+                        $showDeposit = true;
+                    }
+
+                    // gross_amount SUDAH termasuk deposit & biaya bundling. Biaya sewa murni = gross - deposit - lunch - bundling.
+                    // Deposit hanya dikurangi jika memang berlaku (showDeposit).
+                    $sewaAmount = $transaction->gross_amount;
+                    if ($showDeposit) {
+                        $sewaAmount -= ($transaction->deposit ?? 0);
+                    }
+                    if (($transaction->lunch_total ?? 0) > 0) {
+                        $sewaAmount -= $transaction->lunch_total;
+                    }
+                    if ($bundlingAmount > 0) {
+                        $sewaAmount -= $bundlingAmount;
+                    }
+                    $sewaAmount = max(0, $sewaAmount);
                 @endphp
 
+                {{-- Rincian Bonus Meeting (voucher Virtual Office), jika ada --}}
+                @if(($transaction->bonus_discount ?? 0) > 0)
+                @php
+                    $bonusHours      = optional($transaction->bonusClaim)->hours_used;
+                    $sewaBeforeBonus = $sewaAmount + (int) $transaction->bonus_discount;
+                @endphp
+                <tr>
+                    <td>Total Biaya Sewa (sebelum bonus)</td>
+                    <td>Rp. {{ number_format($sewaBeforeBonus, 0, ',', '.') }}</td>
+                </tr>
+                <tr>
+                    <td>Bonus Meeting (Virtual Office){{ $bonusHours ? ' — ' . $bonusHours . ' jam' : '' }}</td>
+                    <td>- Rp. {{ number_format($transaction->bonus_discount, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+
+                {{-- Biaya Sewa --}}
+                @if(!($isStandaloneLegalitas && $sewaAmount <= 0))
+                <tr>
+                    <td>Total Biaya Sewa</td>
+                    <td>
+                        Rp. {{ number_format($sewaAmount, 0, ',', '.') }}
+                    </td>
+                </tr>
+                @endif
+
+                {{-- Biaya Bundling / Add-on Legalitas (jika ada) --}}
+                @if($bundlingAmount > 0)
+                <tr>
+                    <td>
+                        {{ $isStandaloneLegalitas ? "Biaya Layanan Legalitas ({$bundlingServiceName})" : "Biaya Bundling ({$bundlingServiceName})" }}
+                        @if($transaction->room_type === 'Private Office')
+                            <br>
+                            <small style="color: #666; font-size: 11px;">
+                                Dibayar penuh di awal (Termin 1)
+                            </small>
+                        @endif
+                    </td>
+                    <td>Rp. {{ number_format($bundlingAmount, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+
+                {{-- Deposit (hanya Virtual Office / Private Office / Sharing) --}}
                 @if($showDeposit && ($transaction->deposit ?? 0) > 0)
                 <tr>
                     <td>Uang Jaminan (Deposit)</td>
@@ -606,7 +762,7 @@
                     <td>Subtotal</td>
                     <td>
                         @php
-                            $subtotalAmount = $sewaAmount + ($transaction->lunch_total ?? 0);
+                            $subtotalAmount = $sewaAmount + $bundlingAmount + ($transaction->lunch_total ?? 0);
                         @endphp
                         Rp. {{ number_format($subtotalAmount, 0, ',', '.') }}
                     </td>
@@ -640,8 +796,8 @@
                     <div class="terms-subtitle">Masa Berlaku & Penggunaan</div>
                     <ul>
                         <li>Berlaku sesuai periode invoice dan hanya untuk keperluan bisnis yang sah.</li>
-                        @if($duration > 0)
-                        <li>Durasi sewa: {{ $durationText }} mulai dari {{ $startFormatted }}.</li>
+                        @if($invoicePeriod['duration'] > 0)
+                        <li>Durasi Penggunaan: {{ $invoicePeriod['duration_text'] }} mulai dari {{ $invoicePeriod['start_formatted'] }}.</li>
                         @endif
                     </ul>
 
@@ -649,13 +805,22 @@
                     <ul>
                         <li>Biaya dinyatakan lunas, jaminan dikembalikan setelah masa sewa berakhir sesuai ketentuan.</li>
                         @if($showDeposit && ($transaction->deposit ?? 0) > 0)
-                        <li>Deposit sebesar Rp. {{ number_format($transaction->deposit, 0, ',', '.') }} akan dikembalikan setelah masa sewa berakhir dengan kondisi ruangan sesuai perjanjian.</li>
+                        <li>Deposit sebesar Rp. {{ number_format($transaction->deposit, 0, ',', '.') }} akan dikembalikan setelah 1 bulan masa sewa berakhir dengan kondisi ruangan sesuai perjanjian.</li>
                         @endif
+                    </ul>
+
+                    <div class="terms-subtitle">Informasi Penting</div>
+                    <ul>
+                        <li>Invoice ini diterbitkan secara otomatis oleh sistem dan sah tanpa tanda tangan.</li>
+                        <li>Pembayaran hanya dapat dilakukan melalui rekening resmi atas nama PT Urban Kreasi Bersama di Bank Mandiri No. 140-00-8785555-8, atau melalui portal pembayaran resmi kami di https://my.urbanoffice.co.id/.</li>
+                        <li>Harap berhati-hati terhadap penipuan yang mengatasnamakan Urban Office.</li>
                     </ul>
                 </div>
             </div>
+            @endif
 
-            {{-- ===== SIGNATURE SECTION ===== --}}
+            {{-- ===== SIGNATURE SECTION (DINONAKTIFKAN — TTD dihilangkan dari invoice atas permintaan.
+                 Untuk mengaktifkan kembali, hapus pembungkus komentar ini.) =====
             @if($hasTTD && $ttdImage)
             <div class="signature-section">
                 <div class="signature-box">
@@ -665,6 +830,7 @@
                 </div>
             </div>
             @endif
+            --}}
 
         </div>
     </div>

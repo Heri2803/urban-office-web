@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\backend\Admin;
+namespace App\Http\Controllers\Backend\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -869,6 +869,8 @@ class AdminServicePriceController extends Controller
      */
     public function approveRequest($id)
     {
+        abort_unless(auth()->user()?->role === 'superadmin', 403, 'Hanya Superadmin yang berwenang menyetujui perubahan harga.');
+
         \DB::beginTransaction();
         
         try {
@@ -930,6 +932,8 @@ class AdminServicePriceController extends Controller
      */
     public function rejectRequest(Request $request, $id)
     {
+        abort_unless(auth()->user()?->role === 'superadmin', 403, 'Hanya Superadmin yang berwenang menolak perubahan harga.');
+
         $validated = $request->validate([
             'reason' => 'required|string|max:500'
         ]);

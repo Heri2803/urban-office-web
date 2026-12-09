@@ -5,6 +5,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\ServicePrice;
+use App\Models\RoomType;
+use App\Models\ServiceHighlight;  // ← INI YANG PERLU DITAMBAHKAN
+use App\Models\ServiceCategory;
 
 
 class ServicePriceController extends Controller
@@ -14,6 +17,9 @@ class ServicePriceController extends Controller
 {
     $roomTypeId = $request->input('room_type_id');
     $roomId = $request->input('room_id'); // ✅ Tambahkan ini
+    $locationId = $request->filled('location_id') && is_numeric($request->input('location_id'))
+        ? (int) $request->input('location_id')
+        : null;
     $serviceCategoryId = $request->input('service_category_id');
     $durationType = $request->input('duration_type');
     $duration = $request->input('duration');
@@ -26,7 +32,12 @@ class ServicePriceController extends Controller
     }
     
     $query = DB::table('service_prices')
-        ->select('id', 'base_price', 'coffee_break_price', 'deposit', 'duration_type', 'duration')
+        ->select('id', 'location_id', 'base_price', 'coffee_break_price', 'deposit', 'duration_type', 'duration')
+        ->whereNull('deleted_at')
+        ->where(function ($q) {
+            $q->whereNull('request_status')
+              ->orWhereIn('request_status', ['active', 'approved']);
+        })
         ->where('room_type_id', $roomTypeId)
         ->where('duration_type', $durationType) 
         ->where('duration', $duration);
@@ -34,6 +45,16 @@ class ServicePriceController extends Controller
     // ✅ Filter berdasarkan room_id jika tersedia
     if (!empty($roomId)) {
         $query->where('room_id', $roomId);
+    } elseif ($locationId !== null) {
+        // Prioritas 3 lapis: Cabang dipilih -> Global (NULL) -> Default Merr (location_id = 1)
+        $query->where(function ($locQ) use ($locationId) {
+            $locQ->where('location_id', $locationId)
+                 ->orWhereNull('location_id')
+                 ->orWhere('location_id', 1);
+        })->orderByRaw(
+            'CASE WHEN location_id = ? THEN 1 WHEN location_id IS NULL THEN 2 WHEN location_id = 1 THEN 3 ELSE 4 END ASC',
+            [$locationId]
+        );
     }
     
     // service_category_id HANYA untuk Meeting Room
@@ -42,7 +63,16 @@ class ServicePriceController extends Controller
     }
     
     if (!empty($coffeeBreakOption)) {
-        $query->where('coffee_break_option', $coffeeBreakOption);
+        $cbStr = trim((string) $coffeeBreakOption);
+        if (in_array(strtolower($cbStr), ['1', '1x'], true)) {
+            $query->whereIn('coffee_break_option', ['1', '1x', '1X']);
+        } elseif (in_array(strtolower($cbStr), ['2', '2x'], true)) {
+            $query->whereIn('coffee_break_option', ['2', '2x', '2X']);
+        } else {
+            $query->where('coffee_break_option', $cbStr);
+        }
+    } else {
+        $query->orderByRaw("CASE WHEN coffee_break_option IS NULL OR coffee_break_option IN ('', '0') THEN 0 ELSE 1 END ASC");
     }
     
     $price = $query->first();
@@ -55,45 +85,179 @@ class ServicePriceController extends Controller
 }
     
     // Ambil semua paket untuk Virtual Office (room_type_id = 5)
-    public function getVirtualOfficePackages()
+    public function getVirtualOfficePackages(\Illuminate\Http\Request $request)
     {
+        $locationId = $request->query('location_id');
+
         $packages = ServicePrice::with('category')
-            ->where('room_type_id', 5) // ✅ TIDAK HARDCODE NAMA PAKET, hanya tipe layanan
+            ->where('room_type_id', 5)
+            ->where('request_status', 'active')
+            ->when($locationId, function ($q) use ($locationId) {
+                $q->where('location_id', $locationId);
+            }, function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('location_id', 1)->orWhereNull('location_id');
+                });
+            })
+            ->orderBy('base_price', 'asc')
             ->get([
                 'id', 
+                'location_id',
                 'service_category_id', 
                 'base_price', 
+                'previous_price',
                 'deposit', 
                 'duration_type', 
                 'duration'
             ]);
     
+        // Fallback: Jika suatu cabang belum memiliki setup harga spesifik di DB,
+        // gunakan paket standar reguler (Starter, Luxury, Priority) dari lokasi 1 agar dropdown tidak kosong
+        if ($packages->isEmpty() && $locationId) {
+            $packages = ServicePrice::with('category')
+                ->where('room_type_id', 5)
+                ->where('request_status', 'active')
+                ->where('location_id', 1)
+                ->whereIn('service_category_id', [3, 4, 5])
+                ->orderBy('base_price', 'asc')
+                ->get([
+                    'id', 
+                    'location_id',
+                    'service_category_id', 
+                    'base_price', 
+                    'previous_price',
+                    'deposit', 
+                    'duration_type', 
+                    'duration'
+                ]);
+        }
+    
         if ($packages->isEmpty()) {
-            return response()->json(['message' => 'No packages found'], 404);
+            return response()->json([
+                'success' => true,
+                'data' => [],
+            ]);
         }
     
         $formatted = $packages->map(function ($item) {
+            $catName = $item->category->name ?? 'Tanpa Nama';
+
+            // Highlights dinamis sesuai benefit paket VO
+            $highlights = [];
+            $lowerCat = strtolower(trim($catName));
+            if (str_contains($lowerCat, 'business')) {
+                $highlights = [
+                    ['id' => 1, 'name' => 'Alamat Domisili Bisnis Prestisius (Alamat Saja)'],
+                    ['id' => 2, 'name' => 'Layanan Penerimaan Surat & Paket'],
+                ];
+            } elseif (str_contains($lowerCat, 'starter')) {
+                $highlights = [
+                    ['id' => 1, 'name' => 'Alamat Domisili Bisnis Prestisius'],
+                    ['id' => 2, 'name' => 'Bonus Meeting Room 4 Jam / Bulan'],
+                    ['id' => 3, 'name' => 'Website Company Profile'],
+                ];
+            } elseif (str_contains($lowerCat, 'luxury')) {
+                $highlights = [
+                    ['id' => 1, 'name' => 'Alamat Domisili Bisnis Prestisius'],
+                    ['id' => 2, 'name' => 'Bonus Meeting Room 4 Jam / Bulan'],
+                    ['id' => 3, 'name' => 'Website Company Profile'],
+                ];
+            } elseif (str_contains($lowerCat, 'priority')) {
+                $highlights = [
+                    ['id' => 1, 'name' => 'Alamat Domisili Bisnis Prestisius'],
+                    ['id' => 2, 'name' => 'Bonus Meeting Room 8 Jam / Bulan'],
+                    ['id' => 3, 'name' => 'Free Coworking Space 1 Orang'],
+                    ['id' => 4, 'name' => 'Website Company Profile'],
+                ];
+            }
+
             return [
                 'id' => $item->id,
-                'value' => strtolower(str_replace(' ', '_', $item->category->name)),
-                'name' => $item->category->name ?? 'Tanpa Nama',
+                'location_id' => $item->location_id,
+                'value' => strtolower(str_replace(' ', '_', $catName)),
+                'name' => $catName,
                 'service_category_id' => $item->service_category_id,
                 'duration_type' => $item->duration_type,
                 'duration' => $item->duration,
-                'base_price' => $item->base_price,
-                'deposit' => $item->deposit,
+                'base_price' => (float) $item->base_price,
+                'previous_price' => $item->previous_price ? (float) $item->previous_price : null,
+                'deposit' => (float) ($item->deposit ?? 0),
+                'highlights' => $highlights,
             ];
         });
     
-        return response()->json($formatted);
+        return response()->json([
+            'success' => true,
+            'data' => $formatted,
+        ]);
     }
     
-    //Ambil semua paket untuk Coworking Space (room_type_id = 3)
-    public function getCoworkingPasses()
+    /**
+     * Prioritas 3 lapis per slot paket:
+     * 1. Tarif khusus cabang yang dipilih (location_id = $locationId)
+     * 2. Tarif Global (location_id IS NULL)
+     * 3. Tarif default Urban Office - Merr (location_id = 1)
+     */
+    private function resolveBranchPricesWithFallback($rows, ?int $locationId, callable $slotKeyResolver)
     {
-        $passes = \App\Models\ServicePrice::where('room_type_id', 3)
-            ->get(['id', 'service_category_id', 'duration_type', 'duration', 'base_price']); // ðŸ†• Tambahkan service_category_id
-    
+        $selectedBySlot = [];
+
+        foreach ($rows as $row) {
+            $rowLoc = $row->location_id !== null ? (int) $row->location_id : null;
+
+            if ($locationId !== null) {
+                if ($rowLoc === $locationId) {
+                    $priority = 1;
+                } elseif ($rowLoc === null) {
+                    $priority = 2;
+                } elseif ($rowLoc === 1) {
+                    $priority = 3;
+                } else {
+                    continue; // Abaikan tarif khusus cabang lain
+                }
+            } else {
+                if ($rowLoc === null) {
+                    $priority = 1;
+                } elseif ($rowLoc === 1) {
+                    $priority = 2;
+                } else {
+                    $priority = 3;
+                }
+            }
+
+            $slotKey = $slotKeyResolver($row);
+            if (!isset($selectedBySlot[$slotKey]) || $priority < $selectedBySlot[$slotKey]['priority']) {
+                $selectedBySlot[$slotKey] = [
+                    'priority' => $priority,
+                    'row'      => $row,
+                ];
+            }
+        }
+
+        return collect($selectedBySlot)->pluck('row')->values();
+    }
+
+    //Ambil semua paket untuk Coworking Space (room_type_id = 3)
+    public function getCoworkingPasses(Request $request)
+    {
+        $locationId = $request->filled('location_id') && is_numeric($request->query('location_id'))
+            ? (int) $request->query('location_id')
+            : null;
+
+        $rawPasses = \App\Models\ServicePrice::withoutGlobalScope(\App\Models\Scopes\LocationScope::class)
+            ->where('room_type_id', 3)
+            ->where(function ($q) {
+                $q->whereNull('request_status')
+                  ->orWhereIn('request_status', ['active', 'approved']);
+            })
+            ->orderBy('duration')
+            ->get(['id', 'location_id', 'service_category_id', 'duration_type', 'duration', 'base_price']);
+
+        $passes = $this->resolveBranchPricesWithFallback($rawPasses, $locationId, function ($item) {
+            $durType = strtolower((string) $item->duration_type) === 'hours' ? 'hour' : strtolower((string) $item->duration_type);
+            return ($item->service_category_id ?? 'none') . '|' . $durType . '|' . (int) $item->duration;
+        });
+
         if ($passes->isEmpty()) {
             return response()->json(['message' => 'No coworking passes found'], 404);
         }
@@ -144,11 +308,31 @@ class ServicePriceController extends Controller
     }
     
     //Ambil data untuk event space
-    public function getEventSpacePrices()
+    public function getEventSpacePrices(Request $request)
     {
-        $prices = ServicePrice::where('room_type_id', 4)
+        $locationId = $request->filled('location_id') && is_numeric($request->query('location_id'))
+            ? (int) $request->query('location_id')
+            : null;
+
+        $rawPrices = ServicePrice::withoutGlobalScope(\App\Models\Scopes\LocationScope::class)
+            ->where('room_type_id', 4)
+            ->where(function ($q) {
+                $q->whereNull('request_status')
+                  ->orWhereIn('request_status', ['active', 'approved']);
+            })
             ->orderBy('duration')
-            ->get(['id', 'duration_type', 'duration', 'base_price', 'coffee_break_price', 'coffee_break_option']);
+            ->get(['id', 'location_id', 'duration_type', 'duration', 'base_price', 'coffee_break_price', 'coffee_break_option']);
+
+        $prices = $this->resolveBranchPricesWithFallback($rawPrices, $locationId, function ($item) {
+            $durType = strtolower((string) $item->duration_type) === 'hours' ? 'hour' : strtolower((string) $item->duration_type);
+            $cbRaw = strtolower(trim((string) ($item->coffee_break_option ?? '')));
+            $cbNorm = match ($cbRaw) {
+                '1', '1x' => '1',
+                '2', '2x' => '2',
+                default   => 'none',
+            };
+            return $durType . '|' . (int) $item->duration . '|' . $cbNorm;
+        });
 
         if ($prices->isEmpty()) {
             return response()->json(['message' => 'No event space prices found'], 404);

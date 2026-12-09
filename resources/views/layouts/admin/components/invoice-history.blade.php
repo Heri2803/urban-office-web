@@ -60,6 +60,7 @@
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 animate-pulse">
                                 <i class="fas fa-clock mr-1"></i> Pending
                             </span>
+                            @include('layouts.admin.components.invoice-expiry-badge', ['invoiceModel' => $history])
                         @else
                             <span class="text-gray-400">-</span>
                         @endif

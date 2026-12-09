@@ -1,14 +1,5 @@
 {{-- resources/views/admin/pricing.blade.php --}}
 
-@php
-    $user = Auth::user();
-    $user->load('location'); // Eager load location
-    
-    // Determine if user can manage all locations
-    // Business logic: Admin tanpa location_id = global admin
-    $canManageAll = $user->isAdmin() && empty($user->location_id);
-@endphp
-
 @extends('layouts.admin')
 
 @section('title', 'Pricing Management')

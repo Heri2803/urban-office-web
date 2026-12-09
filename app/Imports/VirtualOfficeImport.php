@@ -5,6 +5,7 @@ namespace App\Imports;
 use App\Models\Transaction;
 use App\Models\Location;
 use App\Models\User;
+use App\Models\ServiceCategory;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
@@ -34,8 +35,37 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
             $rowNumber++;
 
             // Skip completely empty rows
-            if (empty(array_filter($row->toArray()))) {
+            $rowArray = is_array($row) ? $row : (method_exists($row, 'toArray') ? $row->toArray() : (array) $row);
+            if (empty(array_filter($rowArray))) {
                 continue;
+            }
+
+            // Baca paket VO (Starter / Luxury / Priority / Empire)
+            $paketVo = trim($row['paket_vo'] ?? $row['kategori_paket'] ?? $row['paket_layanan'] ?? $row['kategori_layanan'] ?? '');
+
+            // Baca format durasi (monthly / yearly)
+            $formatSewa = trim($row['format_sewa'] ?? $row['format_durasi'] ?? $row['tipe_sewa'] ?? '');
+
+            // Backward-compatibility: jika template lama hanya memiliki kolom 'paket'
+            if (empty($paketVo) && !empty($row['paket'])) {
+                $val = strtolower(trim($row['paket']));
+                if (in_array($val, ['starter', 'luxury', 'priority', 'empire'])) {
+                    $paketVo = ucfirst($val);
+                }
+            }
+
+            if (empty($formatSewa)) {
+                if (!empty($row['paket']) && in_array(strtolower(trim($row['paket'])), ['monthly', 'yearly'])) {
+                    $formatSewa = strtolower(trim($row['paket']));
+                } else {
+                    $dur = (int) ($row['durasi_bulan'] ?? $row['durasi'] ?? 1);
+                    $formatSewa = ($dur >= 12) ? 'yearly' : 'monthly';
+                }
+            }
+
+            // Jika paket VO masih kosong, default ke Starter
+            if (empty($paketVo)) {
+                $paketVo = 'Starter';
             }
 
             // Map and defensive-read headings
@@ -50,7 +80,8 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
                 'status_pkp' => trim($row['status_pkp'] ?? ''),
                 'location_name' => trim($row['nama_lokasi'] ?? $row['lokasi'] ?? ''),
                 'booking_date' => $this->transformDate($row['tanggal_mulai'] ?? $row['tgl_mulai'] ?? ''),
-                'paket' => trim($row['paket'] ?? ''),
+                'paket_vo' => $paketVo,
+                'paket' => $formatSewa,
                 'duration' => trim($row['durasi_bulan'] ?? $row['durasi'] ?? ''),
                 'gross_amount' => trim($row['harga_sewa_idr'] ?? $row['harga_sewa'] ?? $row['harga'] ?? ''),
                 'deposit' => trim($row['deposit_idr'] ?? $row['deposit'] ?? ''),
@@ -67,6 +98,7 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
                 'status_pkp' => 'required|in:PKP,Non PKP',
                 'location_name' => 'required|string',
                 'booking_date' => 'required|date_format:Y-m-d',
+                'paket_vo' => 'required|string|in:Starter,Luxury,Priority,Empire,starter,luxury,priority,empire',
                 'paket' => 'required|in:monthly,yearly',
                 'duration' => 'required|integer|min:1',
                 'gross_amount' => 'required|numeric|min:0',
@@ -83,8 +115,10 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
                 'location_name.required' => 'Kolom Nama Lokasi wajib diisi.',
                 'booking_date.required' => 'Kolom Tanggal Mulai wajib diisi.',
                 'booking_date.date_format' => 'Format Tanggal Mulai tidak valid (Harus YYYY-MM-DD).',
-                'paket.required' => 'Kolom Paket wajib diisi.',
-                'paket.in' => 'Kolom Paket harus bernilai "monthly" atau "yearly".',
+                'paket_vo.required' => 'Kolom Paket VO wajib diisi.',
+                'paket_vo.in' => 'Kolom Paket VO harus bernilai salah satu dari: Starter, Luxury, Priority, atau Empire.',
+                'paket.required' => 'Kolom Format Sewa wajib diisi.',
+                'paket.in' => 'Kolom Format Sewa harus bernilai "monthly" atau "yearly".',
                 'duration.required' => 'Kolom Durasi wajib diisi.',
                 'duration.integer' => 'Kolom Durasi harus berupa angka bulat.',
                 'gross_amount.required' => 'Kolom Harga Sewa wajib diisi.',
@@ -120,7 +154,7 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
                         'name' => $data['nama_lengkap'],
                         'email' => $data['email'],
                         'phone' => $data['phone'],
-                        'password' => bcrypt('UrbanOffice123!'), // Default password
+                        'password' => bcrypt(env('VO_IMPORT_DEFAULT_PASSWORD') ?: \Illuminate\Support\Str::random(16)), // Default password from env or random
                         'role' => 'customer',
                     ]);
                 } catch (\Exception $e) {
@@ -133,18 +167,36 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
             // Generate sequential order ID following MANUAL-ORDER format
             $data['order_id'] = $this->generateManualOrderId();
 
+            // Cari service_category_id secara dinamis berdasarkan nama paket di tabel service_categories
+            $category = ServiceCategory::whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim($data['paket_vo']))])->first();
+            if (!$category) {
+                $category = ServiceCategory::where('name', 'like', '%' . trim($data['paket_vo']) . '%')->first();
+            }
+
+            if (!$category) {
+                $this->errors[] = "Baris {$rowNumber}: Paket VO '" . $data['paket_vo'] . "' tidak ditemukan di tabel service_categories.";
+                continue;
+            }
+            $data['service_category_id'] = $category->id;
+
             // Map standard fields
             $data['room_type'] = 'Virtual Office';
             $data['created_by'] = $this->adminId;
             $data['payment_type'] = 'Imported';
             
-            // Convert duration depending on paket
+            // Konversi durasi cerdas (menangani jika user input dalam satuan bulan misal 12, atau tahun misal 1)
+            $rawDuration = (int) $data['duration'];
             if ($data['paket'] === 'yearly') {
-                $data['tahun'] = (int)$data['duration'];
-                $data['bulan'] = (int)$data['duration'] * 12;
+                if ($rawDuration >= 12) {
+                    $data['bulan'] = $rawDuration;
+                    $data['tahun'] = (int) round($rawDuration / 12);
+                } else {
+                    $data['tahun'] = $rawDuration;
+                    $data['bulan'] = $rawDuration * 12;
+                }
             } else {
-                $data['bulan'] = (int)$data['duration'];
-                $data['tahun'] = 0;
+                $data['bulan'] = $rawDuration;
+                $data['tahun'] = (int) floor($rawDuration / 12);
             }
 
             // Save Transaction
@@ -157,6 +209,7 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
                 'paket' => $data['paket'],
                 'bulan' => $data['bulan'],
                 'tahun' => $data['tahun'],
+                'service_category_id' => $data['service_category_id'],
                 'status_pkp' => $data['status_pkp'],
                 'phone' => $data['phone'],
                 'nama_lengkap' => $data['nama_lengkap'],
@@ -191,15 +244,13 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
         }
 
         try {
-            // Check if numeric (Excel serial date representation)
             if (is_numeric($value)) {
                 return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($value)->format('Y-m-d');
             }
 
-            // Normal parsing using Carbon
             return Carbon::parse($value)->format('Y-m-d');
         } catch (\Exception $e) {
-            return $value; // Return raw value so the validator can fail with date_format
+            return $value;
         }
     }
 
@@ -227,11 +278,10 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
             $lastOrder = Transaction::withoutGlobalScopes()
                 ->where('order_id', 'like', $likePattern)
                 ->orderBy('id', 'desc')
-                ->first();
+                ->value('order_id');
 
-            if ($lastOrder) {
-                $parts = explode('-', $lastOrder->order_id);
-                $this->sequenceNumber = (int)end($parts) + 1;
+            if ($lastOrder && preg_match('/(\d+)$/', $lastOrder, $matches)) {
+                $this->sequenceNumber = (int) $matches[1] + 1;
             } else {
                 $this->sequenceNumber = 1;
             }
@@ -239,6 +289,6 @@ class VirtualOfficeImport implements ToCollection, WithHeadingRow
             $this->sequenceNumber++;
         }
 
-        return "{$prefix}-{$date}-" . str_pad($this->sequenceNumber, 3, '0', STR_PAD_LEFT);
+        return sprintf('%s-%s-%03d', $prefix, $date, $this->sequenceNumber);
     }
 }

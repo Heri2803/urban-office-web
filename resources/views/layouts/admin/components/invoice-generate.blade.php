@@ -109,7 +109,7 @@
 
     {{-- Pagination --}}
     <div class="mt-4">
-        {{ $transactions->appends(request()->query())->links() }}
+        {{ $transactions->appends(array_merge(request()->query(), ['tab' => 'generate']))->links() }}
     </div>
 </div>
 

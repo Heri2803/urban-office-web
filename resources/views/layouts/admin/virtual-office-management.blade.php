@@ -308,13 +308,13 @@
                         if ($transaction->jam) {
                             $endDate->addHours($transaction->jam);
                         } elseif ($transaction->hari) {
-                            $endDate->addDays($transaction->hari);
+                            $endDate->addDays($transaction->hari)->subDay();
                         } elseif ($transaction->minggu) {
-                            $endDate->addWeeks($transaction->minggu);
+                            $endDate->addWeeks($transaction->minggu)->subDay();
                         } elseif ($transaction->bulan) {
-                            $endDate->addMonths($transaction->bulan);
+                            $endDate->addMonths($transaction->bulan)->subDay();
                         } elseif ($transaction->tahun) {
-                            $endDate->addYears($transaction->tahun);
+                            $endDate->addYears($transaction->tahun)->subDay();
                         }
                         
                         $today = now()->startOfDay();

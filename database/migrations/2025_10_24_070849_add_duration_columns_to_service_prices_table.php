@@ -12,11 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('service_prices', function (Blueprint $table) {
-            $table->foreignId('service_category_id')
+            $table->unsignedInteger('duration')
                 ->nullable()
-                ->constrained('service_categories')
-                ->onDelete('set null')
-                ->after('room_type_id');
+                ->after('duration_type');
         });
     }
 

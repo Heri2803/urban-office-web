@@ -58,6 +58,7 @@
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 animate-pulse">
                                 <i class="fas fa-clock mr-1"></i> Pending
                             </span>
+                            @include('layouts.admin.components.invoice-expiry-badge', ['invoiceModel' => $approval])
                         @else
                             <span class="text-gray-400">-</span>
                         @endif
@@ -75,13 +76,13 @@
                                 <i class="fas fa-eye"></i> Detail
                             </button>
                             
-                            @if($approval->settlement_request_status === 'pending')
+                            @if($approval->settlement_request_status === 'pending' && !$approval->contract_preview)
                                 <button type="button" @click="triggerApprove({{ $approval->id }}, '{{ $approval->invoice_number }}', false)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-green-600 hover:bg-green-700 border border-green-700 rounded-md transition-colors">
-                                    <i class="fas fa-check"></i> Setujui
+                                    <i class="fas fa-check"></i> Setujui Settlement
                                 </button>
                                 
                                 <button type="button" @click="triggerReject({{ $approval->id }}, '{{ $approval->invoice_number }}', false)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 border border-red-700 rounded-md transition-colors">
-                                    <i class="fas fa-times"></i> Tolak
+                                    <i class="fas fa-times"></i> Tolak Settlement
                                 </button>
                             @endif
                         </div>

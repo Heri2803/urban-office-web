@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Log;
 
 class BalesOtomatisService
 {
-    private string $apiKey;
-    private string $numberId;
+    private ?string $apiKey;
+    private ?string $numberId;
     private string $baseUrl = 'https://api.balesotomatis.id/public/v1';
 
     public function __construct()
@@ -24,6 +24,13 @@ class BalesOtomatisService
      */
     public function sendInvoice(Transaction $transaction, Invoice $invoice, string $pdfUrl): bool
     {
+        if (blank($this->apiKey) || blank($this->numberId)) {
+            Log::info('[BalesOtomatis] Notifikasi invoice dilewati karena konfigurasi WhatsApp belum lengkap', [
+                'order_id' => $transaction->order_id,
+            ]);
+            return false;
+        }
+
         $phone   = $this->formatPhone($transaction->phone);
         $message = $this->buildMessage($transaction, $invoice, $pdfUrl);
 

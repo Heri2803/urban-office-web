@@ -4,6 +4,7 @@
 namespace App\Http\Controllers\Backend\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Models\Transaction;
 use App\Models\Document;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 class VirtualOfficeController extends Controller
 {
+    use ScopesByLocation;
+
     /**
      * Display a listing of virtual office transactions.
      */
@@ -24,6 +27,9 @@ class VirtualOfficeController extends Controller
         $query = Transaction::with(['user', 'documents'])
             ->where('room_type', 'Virtual Office')
             ->whereIn('status', ['settlement', 'pending', 'expire']);
+
+        // ✅ Scope ke lokasi admin yang login (bypass ID 5 / finance = semua)
+        $this->applyLocationScope($query);
 
         // Search filter
         if ($request->filled('search')) {
@@ -58,14 +64,18 @@ class VirtualOfficeController extends Controller
         // Pagination
         $transactions = $query->paginate(12)->withQueryString();
 
-        // Statistik
+        // Statistik — ✅ ikut ter-scope ke lokasi admin (bypass ID 5 / finance = semua)
+        $statBase = fn() => $this->applyLocationScope(
+            Transaction::where('room_type', 'Virtual Office')
+        );
+
         $stats = [
-            'total' => Transaction::where('room_type', 'Virtual Office')->count(),
-            'settlement' => Transaction::where('room_type', 'Virtual Office')->where('status', 'settlement')->count(),
-            'pending' => Transaction::where('room_type', 'Virtual Office')->where('status', 'pending')->count(),
-            'expire' => Transaction::where('room_type', 'Virtual Office')->where('status', 'expire')->count(),
-            'total_deposit' => Transaction::where('room_type', 'Virtual Office')->where('status', 'settlement')->sum('deposit'),
-            'total_revenue' => Transaction::where('room_type', 'Virtual Office')->where('status', 'settlement')->sum('gross_amount'),
+            'total' => $statBase()->count(),
+            'settlement' => $statBase()->where('status', 'settlement')->count(),
+            'pending' => $statBase()->where('status', 'pending')->count(),
+            'expire' => $statBase()->where('status', 'expire')->count(),
+            'total_deposit' => $statBase()->where('status', 'settlement')->sum('deposit'),
+            'total_revenue' => $statBase()->where('status', 'settlement')->sum('gross_amount'),
         ];
 
         // Untuk API request (Postman)
@@ -86,9 +96,13 @@ class VirtualOfficeController extends Controller
      */
     public function show(Request $request, $id)
     {
-        $transaction = Transaction::with(['user', 'documents'])
-            ->where('room_type', 'Virtual Office')
-            ->findOrFail($id);
+        $query = Transaction::with(['user', 'documents'])
+            ->where('room_type', 'Virtual Office');
+
+        // ✅ Batasi ke lokasi admin (bypass ID 5 / finance = semua)
+        $this->applyLocationScope($query);
+
+        $transaction = $query->findOrFail($id);
 
         // Untuk API request (Postman)
         if ($request->wantsJson() || $request->ajax()) {
@@ -99,7 +113,7 @@ class VirtualOfficeController extends Controller
         }
 
         // Untuk web view
-        return redirect()->route('admin.virtual-office.index');
+        return view('layouts.admin.virtual-office-management', compact('transaction'));
     }
 
     /**
@@ -107,8 +121,11 @@ class VirtualOfficeController extends Controller
      */
     public function getDocuments($transactionId)
     {
-        $transaction = Transaction::where('room_type', 'Virtual Office')->findOrFail($transactionId);
-        
+        // ✅ Batasi ke lokasi admin (bypass ID 5 / finance = semua)
+        $transaction = $this->applyLocationScope(
+            Transaction::where('room_type', 'Virtual Office')
+        )->findOrFail($transactionId);
+
         $documents = $transaction->documents()
             ->with('verifier') // Perbaikan: dari 'verifiedBy' menjadi 'verifier'
             ->orderBy('created_at', 'desc')
@@ -155,7 +172,10 @@ class VirtualOfficeController extends Controller
         ]);
 
         $document = Document::findOrFail($documentId);
-        
+
+        // ✅ Cegah verifikasi dokumen lokasi lain via tebak ID (IDOR)
+        $this->authorizeLocationId(optional($document->transaction)->location_id);
+
         $document->status = $request->status;
         $document->notes = $request->notes;
         $document->verified_by = auth()->id();
@@ -180,7 +200,10 @@ class VirtualOfficeController extends Controller
     public function downloadDocument($documentId)
     {
         $document = Document::findOrFail($documentId);
-        
+
+        // ✅ Cegah download dokumen lokasi lain via tebak ID (IDOR)
+        $this->authorizeLocationId(optional($document->transaction)->location_id);
+
         // Cek otorisasi
         if ($document->status !== 'verified' && auth()->user()->role !== 'admin') {
             abort(403, 'Dokumen belum diverifikasi');
@@ -189,7 +212,7 @@ class VirtualOfficeController extends Controller
         // Gunakan disk 'public' dan path langsung dari database
         // Karena file_path di database sudah relatif ke storage/app/public/
         $filePath = $document->file_path; // "documents/transaction_96/1772249629_96_npwp.jpeg"
-        
+
         // Cek apakah file ada di storage public
         if (!Storage::disk('public')->exists($filePath)) {
             // Log error untuk debugging
@@ -198,7 +221,7 @@ class VirtualOfficeController extends Controller
                 'file_path' => $filePath,
                 'full_path' => storage_path('app/public/' . $filePath)
             ]);
-            
+
             abort(404, 'File tidak ditemukan');
         }
 
@@ -213,6 +236,9 @@ class VirtualOfficeController extends Controller
     {
         $query = Transaction::with(['user', 'documents'])
             ->where('room_type', 'Virtual Office');
+
+        // ✅ Scope ke lokasi admin yang login (bypass ID 5 / finance = semua)
+        $this->applyLocationScope($query);
 
         // Status filter
         if ($request->filled('status')) {
@@ -252,9 +278,9 @@ class VirtualOfficeController extends Controller
         $transactions = $query->get();
 
         // Get logo
-        $logoPath = 'D:\\laragon\\www\\webappurban\\web-app-urbanoffice\\public\\assets\\urban office new logo.jpeg';
+        $logoPath = public_path('assets/urban office new logo.jpeg');
         if (!\Illuminate\Support\Facades\File::exists($logoPath)) {
-            $logoPath = public_path('assets/urban office new logo.jpeg');
+            $logoPath = base_path('public/assets/urban office new logo.jpeg');
         }
         $logoBase64 = null;
         if (\Illuminate\Support\Facades\File::exists($logoPath)) {
@@ -322,13 +348,13 @@ class VirtualOfficeController extends Controller
     private function formatBytes($bytes, $precision = 2)
     {
         $units = ['B', 'KB', 'MB', 'GB', 'TB'];
-        
+
         $bytes = max($bytes, 0);
         $pow = floor(($bytes ? log($bytes) : 0) / log(1024));
         $pow = min($pow, count($units) - 1);
-        
+
         $bytes /= pow(1024, $pow);
-        
+
         return round($bytes, $precision) . ' ' . $units[$pow];
     }
 
@@ -337,7 +363,36 @@ class VirtualOfficeController extends Controller
      */
     public function downloadTemplate()
     {
-        return Excel::download(new VirtualOfficeImportTemplate(), 'template_import_virtual_office.xlsx');
+        $fileName = 'template_import_virtual_office.xlsx';
+        $headers = [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ];
+
+        // 1. Cek file template statis terlebih dahulu (aman dari ketergantungan ekstensi php-zip/gd di production)
+        $staticPaths = [
+            public_path('templates/' . $fileName),
+            resource_path('templates/' . $fileName),
+            storage_path('app/public/templates/' . $fileName),
+        ];
+
+        foreach ($staticPaths as $path) {
+            if (file_exists($path)) {
+                return response()->download($path, $fileName, $headers);
+            }
+        }
+
+        // 2. Fallback jika file fisik belum ada: generate via Maatwebsite Excel
+        try {
+            if (ob_get_level()) {
+                ob_end_clean();
+            }
+
+            return Excel::download(new VirtualOfficeImportTemplate(), $fileName);
+        } catch (\Throwable $e) {
+            \Log::error('Virtual Office Template Download Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+
+            return redirect()->back()->with('error', 'Gagal mengunduh template Excel: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -379,7 +434,7 @@ class VirtualOfficeController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             \Log::error('Virtual Office Import Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-            
+
             return response()->json([
                 'success' => false,
                 'errors' => ['Gagal memproses file Excel: ' . $e->getMessage()],

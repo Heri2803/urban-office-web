@@ -13,52 +13,72 @@ return new class extends Migration
     {
         Schema::table('service_prices', function (Blueprint $table) {
             // Tambahkan kolom untuk tracking price requests
-            $table->enum('request_status', ['active', 'pending', 'rejected', 'inactive'])
-                ->default('active')
-                ->after('deposit')
-                ->comment('Status: active=current price, pending=requested change, rejected=request rejected, inactive=old price');
+            if (!Schema::hasColumn('service_prices', 'request_status')) {
+                $table->enum('request_status', ['active', 'pending', 'rejected', 'inactive'])
+                    ->default('active')
+                    ->after('deposit')
+                    ->comment('Status: active=current price, pending=requested change, rejected=request rejected, inactive=old price');
+            }
             
-            $table->decimal('previous_price', 12, 2)
-                ->nullable()
-                ->after('request_status')
-                ->comment('Previous price before change (for pending/rejected requests)');
+            if (!Schema::hasColumn('service_prices', 'previous_price')) {
+                $table->decimal('previous_price', 12, 2)
+                    ->nullable()
+                    ->after('request_status')
+                    ->comment('Previous price before change (for pending/rejected requests)');
+            }
             
-            $table->text('request_reason')
-                ->nullable()
-                ->after('previous_price')
-                ->comment('Reason for price change request');
+            if (!Schema::hasColumn('service_prices', 'request_reason')) {
+                $table->text('request_reason')
+                    ->nullable()
+                    ->after('previous_price')
+                    ->comment('Reason for price change request');
+            }
             
-            $table->string('requested_by')
-                ->nullable()
-                ->after('request_reason')
-                ->comment('User who submitted the request');
+            if (!Schema::hasColumn('service_prices', 'requested_by')) {
+                $table->string('requested_by')
+                    ->nullable()
+                    ->after('request_reason')
+                    ->comment('User who submitted the request');
+            }
             
-            $table->timestamp('requested_at')
-                ->nullable()
-                ->after('requested_by')
-                ->comment('When the request was submitted');
+            if (!Schema::hasColumn('service_prices', 'requested_at')) {
+                $table->timestamp('requested_at')
+                    ->nullable()
+                    ->after('requested_by')
+                    ->comment('When the request was submitted');
+            }
             
-            $table->string('reviewed_by')
-                ->nullable()
-                ->after('requested_at')
-                ->comment('User who reviewed the request');
+            if (!Schema::hasColumn('service_prices', 'reviewed_by')) {
+                $table->string('reviewed_by')
+                    ->nullable()
+                    ->after('requested_at')
+                    ->comment('User who reviewed the request');
+            }
             
-            $table->timestamp('reviewed_at')
-                ->nullable()
-                ->after('reviewed_by')
-                ->comment('When the request was reviewed');
+            if (!Schema::hasColumn('service_prices', 'reviewed_at')) {
+                $table->timestamp('reviewed_at')
+                    ->nullable()
+                    ->after('reviewed_by')
+                    ->comment('When the request was reviewed');
+            }
             
             // Tambahkan index untuk performa query
-            $table->index(['request_status', 'service_category_id'], 'idx_status_category');
-            $table->index(['request_status', 'requested_at'], 'idx_status_requested');
+            if (!Schema::hasIndex('service_prices', 'idx_status_category')) {
+                $table->index(['request_status', 'service_category_id'], 'idx_status_category');
+            }
+            if (!Schema::hasIndex('service_prices', 'idx_status_requested')) {
+                $table->index(['request_status', 'requested_at'], 'idx_status_requested');
+            }
             
             // Optional: Untuk link ke parent/active record
-            $table->foreignId('parent_id')
-                ->nullable()
-                ->after('id')
-                ->constrained('service_prices')
-                ->nullOnDelete()
-                ->comment('Link to active/parent price record');
+            if (!Schema::hasColumn('service_prices', 'parent_id')) {
+                $table->foreignId('parent_id')
+                    ->nullable()
+                    ->after('id')
+                    ->constrained('service_prices')
+                    ->nullOnDelete()
+                    ->comment('Link to active/parent price record');
+            }
         });
     }
 

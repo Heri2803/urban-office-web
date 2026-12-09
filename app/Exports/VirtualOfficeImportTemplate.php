@@ -25,7 +25,8 @@ class VirtualOfficeImportTemplate implements FromArray, WithHeadings, WithTitle,
             'Status PKP',
             'Nama Lokasi',
             'Tanggal Mulai',
-            'Paket',
+            'Paket VO',
+            'Format Sewa',
             'Durasi (Bulan)',
             'Harga Sewa (IDR)',
             'Deposit (IDR)',
@@ -50,9 +51,10 @@ class VirtualOfficeImportTemplate implements FromArray, WithHeadings, WithTitle,
                 '3171234567890001',
                 '01.234.567.8-012.000',
                 'Non PKP', // PKP / Non PKP
-                'Urban Office - Merr', // Must match name in locations table
+                'Urban Office - Merr', // Harus sama persis dengan nama lokasi di database
                 '2026-07-01', // YYYY-MM-DD
-                'monthly', // monthly / yearly
+                'Starter', // Starter / Luxury / Priority / Empire
+                'yearly', // monthly / yearly
                 '12', // integer duration
                 '5000000', // rent price
                 '1000000', // deposit

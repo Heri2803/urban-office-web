@@ -26,31 +26,34 @@ class InvoicePdfService
             'room',
             'lunches.lunchOption',
             'invoice',
+            'renewalAddendum',
+            'bundlingNotarisService',
+            'parentTransaction.invoice',
         ]);
 
-        $invoice    = $transaction->invoice;
-        $lunchTotal = $transaction->calculateLunchTotal();
+        $invoice        = $transaction->invoice;
+        $lunchTotal     = $transaction->calculateLunchTotal();
+        $bundlingAmount = (float) ($transaction->bundling_amount ?? 0);
 
         if ($lunchTotal != $transaction->lunch_total) {
             $transaction->lunch_total = $lunchTotal;
         }
 
-        $sewaAmount  = max(0, $transaction->gross_amount - ($transaction->deposit ?? 0) - $transaction->lunch_total);
-        $totalAmount = $sewaAmount + $transaction->lunch_total + ($transaction->deposit ?? 0);
+        $sewaAmount  = max(0, $transaction->gross_amount - ($transaction->deposit ?? 0) - $transaction->lunch_total - $bundlingAmount);
+        $totalAmount = $sewaAmount + $bundlingAmount + $transaction->lunch_total + ($transaction->deposit ?? 0);
 
         // ── Load background image (sama persis dengan InvoiceController) ──
         $backgroundImage = $this->loadImageAsBase64([
             base_path('public/assets/Invoice Virtual Office Mentahan.png'),
-            'D:\laragon\www\webappurban\web-app-urbanoffice\public\assets\Invoice Virtual Office Mentahan.png',
-            '/home/K7308095/webappurban/web-app-urbanoffice/public/assets/Invoice Virtual Office Mentahan.png',
+            public_path('assets/Invoice Virtual Office Mentahan.png'),
         ], 'png');
 
         // ── Load TTD image ──
         $ttdImage = $this->loadImageAsBase64([
             base_path('public/assets/TTD PAK MEGA.jpeg'),
             base_path('public/assets/ttd_pak_mega.jpeg'),
-            'D:\laragon\www\webappurban\web-app-urbanoffice\public\assets\TTD PAK MEGA.jpeg',
-            '/home/K7308095/webappurban/web-app-urbanoffice/public/assets/ttd_pak_mega.jpeg',
+            public_path('assets/TTD PAK MEGA.jpeg'),
+            public_path('assets/ttd_pak_mega.jpeg'),
         ], 'jpeg');
 
         // ── Generate PDF dengan view yang sama seperti InvoiceController ──
