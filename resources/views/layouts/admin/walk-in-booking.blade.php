@@ -325,8 +325,8 @@
                         <button type="button"
                                 @click="selectRoomType(roomType)"
                                 class="px-3 md:px-4 py-3 rounded-lg font-semibold text-sm md:text-base transition-all duration-300 transform hover:scale-105"
-                                :class="selectedRoomType === roomType 
-                                    ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-lg' 
+                                :class="selectedRoomType === roomType
+                                    ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-lg'
                                     : 'bg-gray-100 hover:bg-gray-200 text-gray-800 hover:shadow-md'">
                             <span x-text="roomType"></span>
                         </button>

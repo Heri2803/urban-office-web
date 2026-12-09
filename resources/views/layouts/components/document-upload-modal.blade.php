@@ -152,8 +152,20 @@
                                                                 <span class="text-xs text-gray-700 truncate" 
                                                                       x-text="getDocument(doc.type).filename"></span>
                                                             </div>
+                                        <template x-if="getDocument(doc.type)?.notes">
+                                            <div class="mt-2 flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+                                                <svg class="w-3.5 h-3.5 text-blue-400 flex-shrink-0 mt-0.5" fill="none"
+                                                     stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                          d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                                </svg>
+                                                <p class="text-xs text-blue-700 leading-relaxed"
+                                                   x-text="getDocument(doc.type)?.notes">
+                                                </p>
+                                            </div>
+                                        </template>
 
-                                                            <!-- Tombol Lihat / Link -->
+                                        <!-- Tombol Lihat / Link -->
                                                             <div class="flex-shrink-0">
                                                                 <button
                                                                     x-show="isImageFile(getDocument(doc.type).filename)"
@@ -465,35 +477,55 @@ document.addEventListener('alpine:init', () => {
         async loadDocuments() {
             this.isLoading = true;
             try {
-                const url = '/dashboard/mails/documents/status/' + this.transactionId;
-                const response = await fetch(url);
+                const url = `/dashboard/mails/documents/status/${this.transactionId}`;
+                const response = await fetch(url, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content
+                    }
+                });
 
                 if (!response.ok) {
-                    throw new Error('HTTP error, status: ' + response.status);
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
 
                 const data = await response.json();
 
                 if (data.success) {
-                    this.documents = Object.entries(data.documents || {}).map(function([type, doc]) {
-                        return {
-                            type: type,
-                            id: (doc && doc.id) ? doc.id : null,
-                            filename: (doc && doc.filename) ? doc.filename : null,
-                            file_url: (doc && doc.file_url) ? doc.file_url : null,
-                            status: (doc && doc.status) ? doc.status : 'missing',
-                            status_label: (doc && doc.status_label) ? doc.status_label : 'Belum Diupload',
-                            exists: !!(doc && doc.id && doc.filename)
-                        };
-                    });
+                    // Transform ke array dengan struktur yang konsisten
+                    this.documents = Object.entries(data.documents || {}).map(([type, doc]) => ({
+                        type: type,
+                        id: doc?.id || null,
+                        filename: doc?.filename || null,
+                        file_url: doc?.file_url || null,
+                        status: doc?.status || 'missing',
+                        status_label: doc?.status_label || this.getStatusLabelFromStatus(doc?.status),
+                        notes:doc?.notes || null,
+                        exists: !!(doc?.id && doc?.filename)
+                    }));
+
+                    // Debug: Log untuk verifikasi
+                    console.log('✅ Documents loaded:', this.documents);
                 } else {
-                    console.error('Gagal memuat dokumen:', data.message);
+                    throw new Error(data.message || 'Failed to load documents');
                 }
             } catch (error) {
-                console.error('Error loading documents:', error);
+                console.error('❌ Error loading documents:', error);
+                this.showError('Gagal memuat status dokumen: ' + error.message);
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        // Helper untuk status label
+        getStatusLabelFromStatus(status) {
+            const labels = {
+                'verified': 'Terverifikasi',
+                'pending': 'Menunggu Verifikasi',
+                'rejected': 'Ditolak',
+                'missing': 'Belum Diupload'
+            };
+            return labels[status] || 'Belum Diupload';
         },
 
         isImageFile(filename) {
@@ -539,19 +571,49 @@ document.addEventListener('alpine:init', () => {
             const file = event.target.files[0];
             if (!file) return;
 
-            const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
-            if (!allowedTypes.includes(file.type)) {
-                this.form.error = 'Format file tidak didukung. Gunakan PDF, JPG, atau PNG';
-                return;
-            }
-
-            if (file.size > 2 * 1024 * 1024) {
-                this.form.error = 'Ukuran file maksimal 2MB';
-                return;
-            }
-
-            this.form.selectedFile = file;
+            // Reset error
             this.form.error = '';
+
+            // Validate file type
+            const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+            const fileExtension = file.name.split('.').pop().toLowerCase();
+            const isValidType = allowedTypes.includes(file.type) ||
+                               ['jpg', 'jpeg', 'png', 'pdf'].includes(fileExtension);
+
+            if (!isValidType) {
+                this.form.error = 'Format file tidak didukung. Gunakan PDF, JPG, atau PNG';
+                this.clearSelectedFile();
+                return;
+            }
+
+            // Validate file size (2MB)
+            const maxSize = 2 * 1024 * 1024;
+            if (file.size > maxSize) {
+                this.form.error = `Ukuran file terlalu besar (${(file.size / 1024 / 1024).toFixed(1)}MB). Maksimal 2MB`;
+                this.clearSelectedFile();
+                return;
+            }
+
+            // Validate file name length
+            if (file.name.length > 100) {
+                this.form.error = 'Nama file terlalu panjang (maksimal 100 karakter)';
+                this.clearSelectedFile();
+                return;
+            }
+
+            // All validations passed
+            this.form.selectedFile = file;
+
+            // Auto preview untuk image
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.form.previewUrl = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            } else {
+                this.form.previewUrl = null;
+            }
         },
 
         clearSelectedFile() {
@@ -566,9 +628,72 @@ document.addEventListener('alpine:init', () => {
             return (doc && doc.id) ? doc.id : null;
         },
 
+        getDocumentCardClass(docType) {
+            const status = this.getDocumentStatus(docType);
+
+            const baseClass = 'bg-white rounded-xl border transition-all duration-200 hover:shadow-md';
+            const statusClasses = {
+                'verified': 'border-green-200 bg-green-50/30',
+                'pending': 'border-yellow-200 bg-yellow-50/30',
+                'rejected': 'border-red-200 bg-red-50/30',
+                'missing': 'border-gray-200 hover:border-orange-200'
+            };
+
+            return `${baseClass} ${statusClasses[status] || statusClasses.missing}`;
+        },
+
+        getDocumentIconBgClass(docType) {
+            const status = this.getDocumentStatus(docType);
+
+            const bgClasses = {
+                'verified': 'bg-green-100',
+                'pending': 'bg-yellow-100',
+                'rejected': 'bg-red-100',
+                'missing': 'bg-gray-100'
+            };
+
+            return bgClasses[status] || bgClasses.missing;
+        },
+
+        getDocumentIconColorClass(docType) {
+            const status = this.getDocumentStatus(docType);
+
+            const colorClasses = {
+                'verified': 'text-green-600',
+                'pending': 'text-yellow-600',
+                'rejected': 'text-red-600',
+                'missing': 'text-gray-500'
+            };
+
+            return colorClasses[status] || colorClasses.missing;
+        },
+
+        getStatusBadgeClass(docType) {
+            const status = this.getDocumentStatus(docType);
+
+            const badgeClasses = {
+                'verified': 'bg-green-100 text-green-700',
+                'pending': 'bg-yellow-100 text-yellow-700',
+                'rejected': 'bg-red-100 text-red-700',
+                'missing': 'bg-gray-100 text-gray-500'
+            };
+
+            return badgeClasses[status] || badgeClasses.missing;
+        },
+
+        getDocument(docType) {
+            // Cari dokumen berdasarkan type
+            return this.documents.find(doc => doc.type === docType) || null;
+        },
+
+
+
         async submitUpload() {
+            // Validation
             if (!this.form.selectedFile) {
                 this.form.error = 'Pilih file terlebih dahulu';
+                // Scroll ke form
+                this.$refs.uploadFormSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
 
@@ -586,9 +711,8 @@ document.addEventListener('alpine:init', () => {
                 const isUpdate = !!documentId;
 
                 let url, method;
-
                 if (isUpdate) {
-                    url = '/dashboard/mails/documents/' + documentId;
+                    url = `/dashboard/mails/documents/${documentId}`;
                     method = 'POST';
                     formData.append('_method', 'PUT');
                 } else {
@@ -600,7 +724,7 @@ document.addEventListener('alpine:init', () => {
                 const response = await fetch(url, {
                     method: method,
                     headers: {
-                        'X-CSRF-TOKEN': csrfToken ? csrfToken.content : '',
+                        'X-CSRF-TOKEN': csrfToken?.content || '',
                         'Accept': 'application/json'
                     },
                     body: formData
@@ -609,19 +733,40 @@ document.addEventListener('alpine:init', () => {
                 const data = await response.json();
 
                 if (data.success) {
+                    // Reload documents
                     await this.loadDocuments();
+
+                    // Close upload form
                     this.cancelUpload();
+
+                    // Dispatch event untuk update parent
                     this.$dispatch('document-updated', {
                         transactionId: this.transactionId,
-                        type: this.form.document_type
+                        type: this.form.document_type,
+                        document: data.document
                     });
-                    this.showSuccess('Dokumen berhasil diupload');
+
+                    // Show success message
+                    this.showSuccess(`Dokumen ${this.selectedDocLabel} berhasil ${isUpdate ? 'diperbarui' : 'diupload'}`);
+
+                    // Optional: Auto close modal jika semua dokumen sudah lengkap
+                    if (this.uploadedCount === this.totalRequired) {
+                        setTimeout(() => {
+                            this.$store.documentModal?.close();
+                            this.showSuccess('Semua dokumen telah lengkap!');
+                        }, 1500);
+                    }
                 } else {
-                    this.form.error = data.message || 'Gagal upload dokumen';
+                    throw new Error(data.message || 'Gagal upload dokumen');
                 }
             } catch (error) {
                 console.error('Upload error:', error);
-                this.form.error = 'Gagal terhubung ke server';
+                this.form.error = error.message || 'Gagal terhubung ke server. Silakan coba lagi.';
+
+                // Scroll ke error message
+                setTimeout(() => {
+                    this.$refs.uploadFormSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
             } finally {
                 this.form.isUploading = false;
             }
@@ -645,9 +790,23 @@ document.addEventListener('alpine:init', () => {
         },
 
         resetForm() {
-            this.cancelUpload();
-            this.documents = [];
-            this.isLoading = false;
+            this.showUploadForm = false;
+            this.isEditing = false;
+            this.selectedDocType = null;
+            this.selectedDocLabel = '';
+            this.previewDocType = null;
+            this.form = {
+                document_type: '',
+                notes: '',
+                selectedFile: null,
+                isUploading: false,
+                error: '',
+                previewUrl: null
+            };
+
+            if (this.$refs?.fileInput) {
+                this.$refs.fileInput.value = '';
+            }
         },
 
         resetPreviewState() {

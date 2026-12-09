@@ -1,78 +1,79 @@
 @php
-    $popup = isset($banners) && $banners->count() > 0 ? $banners->first() : null;
+    $popupBanner = isset($banners) ? $banners->first() : null;
+    $popupHasDiscount = $popupBanner && (float) ($popupBanner->discount_amount ?? 0) > 0;
+    $popupDiscountLabel = '';
+    if ($popupHasDiscount) {
+        $popupDiscountLabel = $popupBanner->discount_type === 'percentage'
+            ? 'Diskon ' . rtrim(rtrim(number_format((float) $popupBanner->discount_amount, 2, '.', ''), '0'), '.') . '%'
+            : 'Diskon Rp ' . number_format((float) $popupBanner->discount_amount, 0, ',', '.');
+    }
+    $popupEndDate = $popupBanner && $popupBanner->end_date
+        ? $popupBanner->end_date->copy()->endOfDay()->toIso8601String()
+        : now()->endOfMonth()->toIso8601String();
 @endphp
 
-@if($popup)
+@if($popupBanner)
 <!-- Modal Overlay Promo -->
 <div id="promoModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center px-4 py-6" style="display: none;">
     <!-- Modal Container -->
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full transform transition-all duration-300 scale-95 opacity-0 overflow-hidden" id="promoContent">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full transform transition-all duration-300 scale-95 opacity-0 overflow-hidden relative" id="promoContent">
         <!-- Close Button -->
-        <button onclick="closePromoModal()" class="absolute top-4 right-4 text-white hover:text-gray-200 transition-colors z-10 bg-black/30 rounded-full p-1">
+        <button onclick="closePromoModal()" class="absolute top-4 right-4 text-white hover:text-gray-200 transition-colors z-10 bg-black/40 rounded-full p-1">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
         </button>
 
-        <!-- Header dengan Gambar/Banner Promo -->
-        <div class="relative w-full h-48 md:h-64 bg-gray-200">
-            @if($popup->image_url)
-                <img src="{{ $popup->image_url }}" alt="{{ $popup->name }}" class="w-full h-full object-cover">
-            @else
-                <div class="w-full h-full bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 flex items-center justify-center">
-                    <h2 class="text-3xl font-bold text-white mb-2">{{ $popup->name }}</h2>
+        @if($popupBanner->image_url)
+            <div class="relative w-full bg-gray-100 overflow-hidden" style="padding-bottom: 56.25%;">
+                <img src="{{ $popupBanner->image_url }}" alt="{{ $popupBanner->name }}" class="absolute inset-0 w-full h-full object-cover">
+                <div class="absolute top-4 left-4">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-yellow-400 text-orange-900 shadow-lg animate-pulse">
+                        🔥 PROMO SPESIAL
+                    </span>
                 </div>
-            @endif
-            
-            <!-- Badge "PROMO" -->
-            <div class="absolute top-4 left-4">
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-yellow-400 text-orange-900 shadow-lg animate-pulse">
-                    🔥 PROMO SPESIAL
-                </span>
             </div>
-        </div>
+        @else
+            <!-- Header fallback bila banner belum punya gambar -->
+            <div class="relative bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 px-6 py-10 text-center">
+                <div class="absolute top-4 left-4">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-yellow-400 text-orange-900 shadow-lg animate-pulse">
+                        🔥 PROMO SPESIAL
+                    </span>
+                </div>
+
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-white rounded-full mb-3 shadow-xl">
+                    <svg class="w-10 h-10 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-bold text-white mb-1">{{ $popupDiscountLabel ?: $popupBanner->name }}</h2>
+                @if($popupDiscountLabel)
+                    <p class="text-orange-100 text-sm">{{ $popupBanner->name }}</p>
+                @endif
+            </div>
+        @endif
 
         <!-- Content -->
         <div class="px-6 py-6">
-            <!-- Deskripsi Promo -->
-            <div class="text-center mb-5">
-                <h3 class="text-xl font-bold text-gray-800 mb-3">{{ $popup->name }}</h3>
-                <p class="text-gray-600 leading-relaxed text-sm mb-4">
-                    {{ $popup->description ?? 'Dapatkan penawaran menarik khusus untuk Anda. Promo terbatas!' }}
-                </p>
+            <div class="text-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800 mb-2">{{ $popupBanner->name }}</h3>
+                @if($popupBanner->description)
+                    <p class="text-gray-600 leading-relaxed text-sm mb-3">{{ $popupBanner->description }}</p>
+                @endif
+                @if($popupHasDiscount && $popupBanner->code)
+                    <div class="inline-flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-lg px-3 py-1.5 text-xs">
+                        <span class="text-orange-700 font-medium">Kode Promo:</span>
+                        <span class="font-mono font-bold text-orange-900 tracking-wider">{{ $popupBanner->code }}</span>
+                        @if($popupDiscountLabel)
+                            <span class="bg-orange-500 text-white px-2 py-0.5 rounded font-semibold">{{ $popupDiscountLabel }}</span>
+                        @endif
+                    </div>
+                @endif
             </div>
 
-            <!-- Highlight Features/Benefits -->
-            <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 mb-5">
-                <h4 class="text-sm font-semibold text-gray-800 mb-3 flex items-center">
-                    <svg class="w-5 h-5 text-orange-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                    </svg>
-                    Keuntungan Promo:
-                </h4>
-                <ul class="space-y-2 text-sm text-gray-700">
-                    <li class="flex items-center">
-                        <svg class="w-4 h-4 text-orange-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                        </svg>
-                        <span>Diskon 30% untuk Meeting Room & Event Space</span>
-                    </li>
-                    <li class="flex items-center">
-                        <svg class="w-4 h-4 text-orange-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                        </svg>
-                        <span>Gratis konsultasi pemilihan ruangan</span>
-                    </li>
-                    <li class="flex items-center">
-                        <svg class="w-4 h-4 text-orange-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                        </svg>
-                        <span>Fleksibilitas pembayaran & reschedule</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- Countdown Timer (Optional) -->
+            <!-- Countdown Timer -->
             <div class="bg-red-50 border-2 border-red-200 rounded-lg p-3 mb-5 text-center">
                 <p class="text-xs text-red-600 font-semibold mb-1">⏰ PROMO BERAKHIR DALAM:</p>
                 <div class="flex justify-center gap-2 text-red-700">
@@ -93,7 +94,7 @@
 
             <!-- Action Buttons -->
             <div class="flex flex-col sm:flex-row gap-3">
-                <a href="/myurbanoffice/dashboard/bookingform" class="flex-1 inline-flex items-center justify-center px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105">
+                <a href="{{ route('dashboard.booking') }}" class="flex-1 inline-flex items-center justify-center px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                     </svg>
@@ -122,18 +123,15 @@ const PROMO_CONFIG = {
     showInterval: 5, // Tampil lagi setiap 5 menit
     
     // Target halaman (path yang akan menampilkan modal)
-    // ✅ Sesuaikan dengan route Laravel Anda
     targetPages: [
         '/dashboard/home',
         '/dashboard',
-        // Tambahkan path lain jika perlu
     ],
     
-    // Countdown end date (format: YYYY-MM-DD)
-    promoEndDate: '2025-12-31',
+    // Countdown end date dinamis dari database
+    promoEndDate: @json($popupEndDate),
     
-    // Debug mode - set true untuk testing
-    debugMode: true
+    debugMode: false
 };
 
 // ========== FUNGSI UTAMA ==========
@@ -187,13 +185,6 @@ function closePromoModal() {
 // Cek apakah modal harus ditampilkan
 function shouldShowPromoModal() {
     const currentPath = window.location.pathname;
-    
-    // Debug log
-    if (PROMO_CONFIG.debugMode) {
-        console.log('=== PROMO MODAL DEBUG ===');
-        console.log('Current Path:', currentPath);
-        console.log('Target Pages:', PROMO_CONFIG.targetPages);
-    }
     
     // 1. Cek apakah di halaman target
     const isTargetPage = PROMO_CONFIG.targetPages.some(page => currentPath === page || currentPath.includes(page));

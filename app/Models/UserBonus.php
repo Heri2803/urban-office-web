@@ -10,8 +10,10 @@ class UserBonus extends Model
         'user_id',
         'bonus_rule_id',
         'transaction_id',
+        'bonus_type',
         'bonus_hours_total',
         'bonus_hours_used',
+        'monthly_quota_hours',
         'valid_until',
         'status',
         'notes',
@@ -23,10 +25,26 @@ class UserBonus extends Model
 
     protected $casts = [
         'valid_until' => 'date',
+        'bonus_hours_total' => 'integer',
+        'bonus_hours_used' => 'integer',
+        'monthly_quota_hours' => 'integer',
         'last_claim_month' => 'integer',
         'last_claim_year' => 'integer',
         'months_activated' => 'integer'
     ];
+
+    /**
+     * Durasi (bulan) untuk bonus monthly, diturunkan dari kuota & total.
+     * Aman terhadap kuota 0/null.
+     */
+    public function getDurationMonthsAttribute(): int
+    {
+        if ($this->bonus_type !== 'monthly' || !$this->monthly_quota_hours) {
+            return 0;
+        }
+
+        return (int) ceil($this->bonus_hours_total / $this->monthly_quota_hours);
+    }
 
     public function user()
     {

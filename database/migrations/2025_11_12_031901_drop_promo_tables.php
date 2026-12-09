@@ -2,16 +2,15 @@
 // database/migrations/2024_01_01_000000_drop_promo_tables.php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up()
     {
-        // Drop dalam urutan yang benar (child dulu, parent kemudian)
-        Schema::dropIfExists('promo_categories');
-        Schema::dropIfExists('promo_types');
+        // Historical cleanup migration. The timestamp places this migration
+        // after the canonical promo type/category creation migration, so
+        // dropping the tables here breaks every fresh installation. Keep it
+        // as a no-op; databases that already ran it remain unaffected.
     }
 
     public function down()

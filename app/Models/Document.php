@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class Document extends Model
 {
@@ -124,12 +125,16 @@ class Document extends Model
         return round($bytes, 2) . ' ' . $units[$i];
     }
 
-    /**
-     * Get file URL.
-     */
-    public function getFileUrlAttribute(): string
+      /**
+         * Get file URL.
+         * ðŸ”§ FIX: Generate URL yang benar tanpa double slash
+         */
+    public function getFileUrlAttribute(): ?string
     {
-        return asset('storage/' . $this->file_path);
+        if (!$this->file_path) return null;
+
+        // ✅ rtrim dua kali untuk handle trailing slash dari APP_URL
+        return rtrim(config('app.url'), '/') . '/storage/' . ltrim($this->file_path, '/');
     }
 
     /**

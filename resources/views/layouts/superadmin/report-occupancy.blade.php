@@ -85,27 +85,27 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Mitra</label>
                     <select x-model="filters.mitra" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="">All Mitra</option>
-                        <option value="PT SBY Office">PT SBY Office</option>
-                        <option value="PT JKT Workspace">PT JKT Workspace</option>
+                        <template x-for="m in mitras" :key="m">
+                            <option :value="m" x-text="m"></option>
+                        </template>
                     </select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Branch</label>
                     <select x-model="filters.branch" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="">All Branches</option>
-                        <option value="Surabaya Center">Surabaya Center</option>
-                        <option value="Jakarta Selatan">Jakarta Selatan</option>
-                        <option value="Surabaya Timur">Surabaya Timur</option>
-                        <option value="Jakarta Barat">Jakarta Barat</option>
+                        <template x-for="b in branches" :key="b">
+                            <option :value="b" x-text="b"></option>
+                        </template>
                     </select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Service Type</label>
                     <select x-model="filters.service" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="">All Services</option>
-                        <option value="Meeting Room">Meeting Room</option>
-                        <option value="Private Office">Private Office</option>
-                        <option value="Sharing Room">Sharing Room</option>
+                        <template x-for="s in services" :key="s">
+                            <option :value="s" x-text="s"></option>
+                        </template>
                     </select>
                 </div>
                 <div>
@@ -336,8 +336,8 @@
                 of <span class="font-medium" x-text="getPaginationInfo().total"></span> rooms
             </div>
             <div class="flex items-center space-x-2">
-                <button @click="changePage(currentPage - 1)" 
-                        :disabled="currentPage === 1"
+                <button @click="changePage(parseInt(currentPage) - 1)" 
+                        :disabled="parseInt(currentPage) <= 1"
                         class="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                     Previous
                 </button>
@@ -346,7 +346,7 @@
                     <template x-for="page in getPageNumbers()" :key="page">
                         <button @click="changePage(page)"
                                 class="px-3 py-2 border rounded-lg text-sm"
-                                :class="page === currentPage ? 'bg-indigo-600 text-white border-indigo-600' : 'hover:bg-gray-100'">
+                                :class="parseInt(page) === parseInt(currentPage) ? 'bg-indigo-600 text-white border-indigo-600' : 'hover:bg-gray-100'">
                             <span x-text="page"></span>
                         </button>
                     </template>
@@ -356,8 +356,8 @@
                     <span x-text="currentPage"></span> / <span x-text="getTotalPages()"></span>
                 </div>
                 
-                <button @click="changePage(currentPage + 1)" 
-                        :disabled="currentPage === getTotalPages()"
+                <button @click="changePage(parseInt(currentPage) + 1)" 
+                        :disabled="parseInt(currentPage) >= getTotalPages()"
                         class="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                     Next
                 </button>
@@ -492,62 +492,41 @@
             selectedRoom: null,
 
             filters: {
-                startDate: '',
-                endDate: '',
+                startDate: '{{ $period['start'] ?? '' }}',
+                endDate: '{{ $period['end'] ?? '' }}',
                 mitra: '',
-                branch: '',
-                service: '',
+                branch: '{{ request('branch', '') }}',
+                service: '{{ request('service', '') }}',
                 roomNumber: ''
             },
 
-            availableRooms: ['MR-201', 'MR-202', 'MR-203', 'PO-301', 'PO-302', 'PO-303', 'PO-304', 'PO-305', 'SR-306', 'SR-307', 'SR-308'],
+            mitras: @json($mitras ?? []),
+            branches: @json($branches ?? []),
+            services: @json($services ?? []),
+            availableRooms: [],
 
-            metrics: {
-                overallOccupancy: 68.5,
-                availableHours: 2400,
-                bookedHours: 1644,
-                unutilizedHours: 756,
-                revenuePerHour: 125000,
-                peakDay: 'Monday',
-                peakOccupancy: 85
-            },
+            metrics: @json($metrics),
 
-            trendData: [],
-            roomTypeComparison: [
-                { name: 'Meeting Room', occupancy: 75, rooms: 5, color: '#4f46e5', colorDark: '#4338ca' },
-                { name: 'Private Office', occupancy: 68, rooms: 5, color: '#0ea5e9', colorDark: '#0284c7' },
-                { name: 'Sharing Room', occupancy: 60, rooms: 3, color: '#8b5cf6', colorDark: '#7c3aed' }
-            ],
+            serviceOccupancy: @json($serviceOccupancy ?? []),
+            topPerformers: @json($topPerformers ?? []),
+            lowPerformers: @json($lowPerformers ?? []),
+            allRooms: @json($rooms ?? []),
 
-            serviceOccupancy: [
-                { name: 'Meeting Room', icon: '📝', totalRooms: 5, avgOccupancy: 75, revenue: 18500000 },
-                { name: 'Private Office', icon: '💼', totalRooms: 5, avgOccupancy: 68, revenue: 32400000 },
-                { name: 'Sharing Room', icon: '👥', totalRooms: 3, avgOccupancy: 60, revenue: 12800000 }
-            ],
-
-            topPerformers: [],
-            lowPerformers: [],
-            allRooms: [],
-
-            insights: {
-                high: 0,
-                moderate: 0,
-                low: 0
-            },
+            insights: @json($insights),
 
             recommendations: [
                 'Consider promotional pricing for rooms with <50% occupancy',
                 'Peak hours detected: 9AM-12PM. Adjust pricing strategy?',
-                'Room MR-203 consistently underbooked. Review facilities & location',
-                'High-performing rooms (MR-201, PO-301) can support premium pricing',
-                'Weekend occupancy lower by 25%. Introduce weekend packages'
+                'Underbooked rooms: Review facilities & location',
+                'High-performing rooms can support premium pricing',
+                'Weekend packages can boost off-peak utilization'
             ],
 
             init() {
-                this.setQuickDate('month');
-                this.generateTrendData();
-                this.generateRoomData();
-                this.calculateInsights();
+                if (this.allRooms && this.allRooms.length > 0) {
+                    this.availableRooms = [...new Set(this.allRooms.map(r => r.number))];
+                }
+                this.sortRooms();
             },
 
             setQuickDate(period) {
@@ -587,44 +566,6 @@
                 this.filters.endDate = endDate;
             },
 
-            generateTrendData() {
-                this.trendData = [];
-                const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                days.forEach(day => {
-                    this.trendData.push({
-                        label: day,
-                        occupancy: Math.floor(Math.random() * 40) + 50 // 50-90%
-                    });
-                });
-            },
-
-            generateRoomData() {
-                const services = ['Meeting Room', 'Private Office', 'Sharing Room'];
-                const branches = ['Surabaya Center', 'Jakarta Selatan', 'Surabaya Timur'];
-                const roomNumbers = this.availableRooms;
-
-                this.allRooms = [];
-                roomNumbers.forEach(number => {
-                    const occupancy = Math.floor(Math.random() * 80) + 20; // 20-100%
-                    const availableHours = 240; // 10 hours x 24 days
-                    const bookedHours = Math.floor(availableHours * occupancy / 100);
-                    
-                    this.allRooms.push({
-                        number: number,
-                        service: number.startsWith('MR') ? 'Meeting Room' : number.startsWith('PO') ? 'Private Office' : 'Sharing Room',
-                        branch: branches[Math.floor(Math.random() * branches.length)],
-                        availableHours: availableHours,
-                        bookedHours: bookedHours,
-                        unutilizedHours: availableHours - bookedHours,
-                        occupancy: occupancy,
-                        revenue: bookedHours * (Math.floor(Math.random() * 50000) + 100000)
-                    });
-                });
-
-                this.sortRooms();
-                this.updatePerformers();
-            },
-
             calculateInsights() {
                 this.insights.high = this.allRooms.filter(r => r.occupancy >= 80).length;
                 this.insights.moderate = this.allRooms.filter(r => r.occupancy >= 50 && r.occupancy < 80).length;
@@ -650,8 +591,13 @@
             },
 
             generateReport() {
-                alert('Generating occupancy report...\n\nPeriod: ' + this.filters.startDate + ' to ' + this.filters.endDate);
-                this.generateTrendData();
+                const params = new URLSearchParams({
+                    startDate: this.filters.startDate || '',
+                    endDate: this.filters.endDate || '',
+                    branch: this.filters.branch || '',
+                    service: this.filters.service || '',
+                });
+                window.location.href = "{{ route('superadmin.reports.occupancy') }}?" + params.toString();
             },
 
             sortRooms() {
@@ -685,21 +631,24 @@
                 return filtered;
             },
 
-            getCurrentPageRooms() {
-                const filtered = this.getFilteredRooms();
-                const start = (this.currentPage - 1) * this.roomsPerPage;
-                const end = start + parseInt(this.roomsPerPage);
-                return filtered.slice(start, end);
+            getTotalPages() {
+                const total = this.getFilteredRooms().length;
+                const perPage = parseInt(this.roomsPerPage) || 10;
+                return Math.max(1, Math.ceil(total / perPage));
             },
 
-            getTotalPages() {
+            getCurrentPageRooms() {
                 const filtered = this.getFilteredRooms();
-                return Math.ceil(filtered.length / this.roomsPerPage) || 1;
+                const perPage = parseInt(this.roomsPerPage) || 10;
+                const page = parseInt(this.currentPage) || 1;
+                const start = (page - 1) * perPage;
+                const end = start + perPage;
+                return filtered.slice(start, end);
             },
 
             getPageNumbers() {
                 const total = this.getTotalPages();
-                const current = this.currentPage;
+                const current = parseInt(this.currentPage) || 1;
                 const pages = [];
 
                 let startPage = Math.max(1, current - 2);
@@ -721,8 +670,10 @@
 
             getPaginationInfo() {
                 const filtered = this.getFilteredRooms();
-                const start = (this.currentPage - 1) * this.roomsPerPage + 1;
-                const end = Math.min(start + parseInt(this.roomsPerPage) - 1, filtered.length);
+                const perPage = parseInt(this.roomsPerPage) || 10;
+                const page = parseInt(this.currentPage) || 1;
+                const start = (page - 1) * perPage + 1;
+                const end = Math.min(start + perPage - 1, filtered.length);
                 return {
                     start: filtered.length > 0 ? start : 0,
                     end: end,
@@ -732,8 +683,9 @@
 
             changePage(page) {
                 const totalPages = this.getTotalPages();
-                if (page >= 1 && page <= totalPages) {
-                    this.currentPage = page;
+                const p = parseInt(page, 10);
+                if (!isNaN(p) && p >= 1 && p <= totalPages) {
+                    this.currentPage = p;
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
             },
@@ -748,11 +700,17 @@
             },
 
             exportReport(format) {
-                alert(`Exporting occupancy report as ${format.toUpperCase()}...\n\nFilters:\nPeriod: ${this.filters.startDate} to ${this.filters.endDate}\nBranch: ${this.filters.branch || 'All'}\nService: ${this.filters.service || 'All'}`);
+                const params = new URLSearchParams({
+                    format: format,
+                    startDate: this.filters.startDate || '',
+                    endDate: this.filters.endDate || '',
+                    branch: this.filters.branch || '',
+                    service: this.filters.service || '',
+                });
+                window.location.href = "{{ route('superadmin.reports.occupancy.export') }}?" + params.toString();
             },
 
             printReport() {
-                alert('Printing occupancy report...');
                 window.print();
             }
         }

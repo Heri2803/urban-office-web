@@ -26,12 +26,13 @@ class UpdateBannerRequest extends FormRequest
             'priority' => 'required|integer|min:1|max:100',
             'locations' => 'nullable|array',
             'locations.*' => 'nullable|integer|exists:locations,id',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'image' => 'nullable',
             
             // Optional fields
             'service_types' => 'nullable|array',
             'service_types.*' => 'string',
             'discount_type' => 'nullable|in:percentage,fixed',
+            'discount_sponsor' => 'nullable|in:urban,notaris',
             'discount_amount' => 'nullable|numeric|min:0',
             'min_transaction' => 'nullable|numeric|min:0',
             'usage_limit' => 'nullable|integer|min:0',
@@ -42,6 +43,8 @@ class UpdateBannerRequest extends FormRequest
 
         // Conditional validation untuk discount type (asumsi promo_type_id dikirim, atau diambil dari instance)
         $banner = $this->route('banner');
+        $categoryId = $this->input('category_id') ?? ($banner?->promo_category_id);
+        $rules['image'] = StoreBannerRequest::imageValidationRules($categoryId);
         
         if ($banner && $banner->promo_type_id == 1) { // Banner type
             $rules['category_id'] = 'required|exists:promo_categories,id';
@@ -51,10 +54,10 @@ class UpdateBannerRequest extends FormRequest
             $rules['locations.*'] = 'integer|exists:locations,id';
         }
 
-        if ($banner && $banner->promo_type_id == 2) { // Discount type
+        if ($banner && in_array((int) $banner->promo_type_id, [2, 3], true)) { // Discount & Voucher type
             $rules['service_types'] = 'required|array|min:1';
             $rules['discount_type'] = 'required|in:percentage,fixed';
-            $rules['discount_amount'] = 'required|numeric|min:0';
+            $rules['discount_amount'] = 'required|numeric|gt:0';
             
             if ($this->input('discount_type') === 'percentage') {
                 $rules['discount_amount'] .= '|max:100';

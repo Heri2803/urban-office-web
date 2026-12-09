@@ -269,6 +269,32 @@
                 </div>
             </div>
 
+            {{-- Sponsor Subsidi Diskon --}}
+            <div class="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Sponsor Subsidi Diskon
+                </label>
+                <p class="text-xs text-gray-500 mb-3">Tentukan pihak yang menanggung biaya potongan harga promo ini (khususnya untuk layanan Legalitas Notaris):</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-start p-3 bg-white border rounded-lg cursor-pointer hover:border-indigo-500 transition-colors"
+                           :class="formData.discountSponsor === 'urban' ? 'border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50/40' : 'border-gray-200'">
+                        <input type="radio" value="urban" x-model="formData.discountSponsor" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                        <div class="ml-2.5">
+                            <p class="text-sm font-semibold text-gray-800">🏢 Ditanggung Urban Office (Default)</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Memotong margin keuntungan Urban, hak fee Notaris tetap 100% utuh.</p>
+                        </div>
+                    </label>
+                    <label class="flex items-start p-3 bg-white border rounded-lg cursor-pointer hover:border-indigo-500 transition-colors"
+                           :class="formData.discountSponsor === 'notaris' ? 'border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50/40' : 'border-gray-200'">
+                        <input type="radio" value="notaris" x-model="formData.discountSponsor" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                        <div class="ml-2.5">
+                            <p class="text-sm font-semibold text-gray-800">⚖️ Ditanggung Notaris Rekanan</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Memotong hak fee Notaris, margin pendapatan Urban tetap utuh.</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
             {{-- Special: Free Meeting Room 1 Hour --}}
             <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <label class="flex items-start">
@@ -590,6 +616,10 @@
                             </li>
                             <li x-show="formData.combinable">• <span class="text-green-600 font-medium">Can be combined with other discounts</span></li>
                             <li x-show="!formData.combinable">• <span class="text-orange-600 font-medium">Exclusive discount only</span></li>
+                            <li>• Sponsor Diskon: 
+                                <span class="font-medium text-blue-600" x-show="formData.discountSponsor === 'urban'">🏢 Ditanggung Urban Office</span>
+                                <span class="font-medium text-indigo-600" x-show="formData.discountSponsor === 'notaris'">⚖️ Ditanggung Notaris Rekanan</span>
+                            </li>
                         </ul>
                     </div>
 
@@ -717,7 +747,7 @@
             showSuccessModal: false,
             
             // Master Data
-            serviceTypes: ['Meeting Room', 'Private Office', 'Sharing Room', 'Coworking Space', 'Virtual Office', 'Event Space'],
+            serviceTypes: ['Meeting Room', 'Private Office', 'Sharing Room', 'Coworking Space', 'Virtual Office', 'Event Space', 'Legalitas Notaris'],
             branches: ['Surabaya Center', 'Surabaya Timur', 'Jakarta Selatan', 'Jakarta Barat'],
             mitras: ['PT SBY Office', 'PT JKT Workspace', 'PT Bandung Space'],
             
@@ -738,6 +768,7 @@
                 minTransaction: '',
                 allServices: true,
                 selectedServices: [],
+                discountSponsor: 'urban',
                 freeMeetingRoom1Hour: false,
                 
                 // Step 3
@@ -911,6 +942,7 @@
                     minTransaction: '',
                     allServices: true,
                     selectedServices: [],
+                    discountSponsor: 'urban',
                     freeMeetingRoom1Hour: false,
                     startDate: this.formData.startDate,
                     startTime: '00:00',

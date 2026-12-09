@@ -2,69 +2,62 @@
 
 namespace App\Http\Controllers\Backend\Admin;
 
-use App\Models\ServiceHighlight;
-use App\Models\RoomType;
-use App\Models\Room;
-use App\Models\ServiceCategory;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ScopesByLocation;
+use App\Models\Room;
+use App\Models\RoomType;
+use App\Models\ServiceHighlight;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ServiceHighlightController extends Controller
 {
+    use ScopesByLocation;
+
     /**
      * Get initial data for service highlights page
      */
-        public function getInitialData(): JsonResponse
+    public function getInitialData(): JsonResponse
     {
-        \Log::info('=== getInitialData called ===');
-        
         try {
-            \Log::info('Fetching ServiceCategories...');
-            $serviceCategories = ServiceCategory::with(['roomTypes' => function($query) {
-                $query->active()->orderBy('name');
-            }])->get();
-            \Log::info('ServiceCategories fetched: ' . $serviceCategories->count());
-
-            \Log::info('Fetching RoomTypes...');
-            $roomTypes = RoomType::with(['rooms' => function($query) {
+            $roomTypes = RoomType::with(['rooms' => function ($query) {
                 $query->active()->orderBy('room_number');
+                $this->applyLocationScope($query);
             }])->active()->get();
-            \Log::info('RoomTypes fetched: ' . $roomTypes->count());
 
-            \Log::info('Fetching Highlights...');
-            // ✅ LOAD BOTH CATEGORIES AND ROOM TYPES
-            $highlights = ServiceHighlight::with(['serviceCategories', 'roomTypes', 'rooms'])
+            $highlights = ServiceHighlight::with(['roomTypes', 'rooms'])
                 ->ordered()
                 ->get();
-            \Log::info('Highlights fetched: ' . $highlights->count());
 
-            \Log::info('Fetching Rooms...');
-            $rooms = Room::active()->with('roomType')->get();
-            \Log::info('Rooms fetched: ' . $rooms->count());
-
-            \Log::info('=== Data fetched successfully ===');
+            $rooms = $this->applyLocationScope(Room::active()->with('roomType'))->get();
 
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'serviceCategories' => $serviceCategories, // ✅ NEW
                     'roomTypes' => $roomTypes,
                     'highlights' => $highlights,
-                    'rooms' => $rooms
-                ]
+                    'rooms' => $rooms,
+                ],
             ]);
         } catch (\Exception $e) {
             \Log::error('=== ERROR in getInitialData ===');
             \Log::error('Message: ' . $e->getMessage());
             \Log::error('File: ' . $e->getFile() . ':' . $e->getLine());
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to load data',
-                'error' => config('app.debug') ? $e->getMessage() : null
+                'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
+    }
+
+    /**
+     * Display a listing of highlights
+     */
+    public function index(): JsonResponse
+    {
+        return $this->getInitialData();
     }
 
     /**
@@ -78,12 +71,10 @@ class ServiceHighlightController extends Controller
                 'description' => 'nullable|string',
                 'is_active' => 'boolean',
                 'show_in_all_services' => 'boolean',
-                'selected_categories' => 'array', // ✅ NEW
-                'selected_categories.*' => 'exists:service_categories,id', // ✅ NEW
-                'selected_room_types' => 'array',
+                'selected_room_types' => 'nullable|array',
                 'selected_room_types.*' => 'exists:room_types,id',
-                'selected_rooms' => 'array', 
-                'selected_rooms.*' => 'exists:rooms,id'
+                'selected_rooms' => 'nullable|array',
+                'selected_rooms.*' => 'exists:rooms,id',
             ]);
 
             // Create highlight
@@ -92,49 +83,54 @@ class ServiceHighlightController extends Controller
                 'description' => $validated['description'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
                 'show_in_all_services' => $validated['show_in_all_services'] ?? false,
-                'sort_order' => ServiceHighlight::max('sort_order') + 1
+                'sort_order' => (int) ServiceHighlight::max('sort_order') + 1,
             ]);
 
-            // ✅ NEW LOGIC: Handle service assignments
-            if ($highlight->show_in_all_services) {
-                // Jika show in all services, attach semua categories
-                $allCategories = ServiceCategory::pluck('id')->toArray();
-                $highlight->syncServices($allCategories, []);
-            } else {
-                // Attach selected categories dan/atau room types
-                $categoryIds = $validated['selected_categories'] ?? [];
-                $roomTypeIds = $validated['selected_room_types'] ?? [];
-                
-                // Validasi: minimal pilih salah satu
-                if (empty($categoryIds) && empty($roomTypeIds)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Please select at least one service category or room type'
-                    ], 422);
-                }
-                
-                $highlight->syncServices($categoryIds, $roomTypeIds);
+            // Attach room types if not showing in all services
+            if (!$highlight->show_in_all_services && !empty($validated['selected_room_types'])) {
+                $highlight->roomTypes()->sync($validated['selected_room_types']);
             }
 
             // Attach specific rooms if provided
-            if (isset($validated['selected_rooms'])) {
-                $highlight->rooms()->sync($validated['selected_rooms']);
+            if (!$highlight->show_in_all_services && !empty($validated['selected_rooms'])) {
+                if ($this->canBypassLocation()) {
+                    $highlight->rooms()->sync($validated['selected_rooms']);
+                } else {
+                    $currentAdminLocationId = $this->currentLocationId();
+                    $allowedRoomIds = Room::where('location_id', $currentAdminLocationId)
+                        ->whereIn('id', $validated['selected_rooms'])
+                        ->pluck('id')
+                        ->toArray();
+                    $highlight->rooms()->sync($allowedRoomIds);
+                }
             }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Highlight created successfully',
-                'highlight' => $highlight->load(['serviceCategories', 'roomTypes', 'rooms']) // ✅ Load categories
+                'highlight' => $highlight->load(['roomTypes', 'rooms']),
             ]);
 
         } catch (\Exception $e) {
             \Log::error('Store highlight error: ' . $e->getMessage());
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to create highlight',
-                'error' => config('app.debug') ? $e->getMessage() : null
+                'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
+    }
+
+    /**
+     * Display the specified highlight
+     */
+    public function show(ServiceHighlight $serviceHighlight): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $serviceHighlight->load(['roomTypes', 'rooms']),
+        ]);
     }
 
     /**
@@ -148,12 +144,10 @@ class ServiceHighlightController extends Controller
                 'description' => 'nullable|string',
                 'is_active' => 'boolean',
                 'show_in_all_services' => 'boolean',
-                'selected_categories' => 'array', // ✅ NEW
-                'selected_categories.*' => 'exists:service_categories,id', // ✅ NEW
-                'selected_room_types' => 'array',
+                'selected_room_types' => 'nullable|array',
                 'selected_room_types.*' => 'exists:room_types,id',
-                'selected_rooms' => 'array',
-                'selected_rooms.*' => 'exists:rooms,id'
+                'selected_rooms' => 'nullable|array',
+                'selected_rooms.*' => 'exists:rooms,id',
             ]);
 
             // Update highlight
@@ -161,45 +155,46 @@ class ServiceHighlightController extends Controller
                 'name' => $validated['name'],
                 'description' => $validated['description'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
-                'show_in_all_services' => $validated['show_in_all_services'] ?? false
+                'show_in_all_services' => $validated['show_in_all_services'] ?? false,
             ]);
 
-            // ✅ NEW LOGIC: Handle service assignments
+            // Sync room types
             if ($serviceHighlight->show_in_all_services) {
-                // Jika show in all, attach semua categories
-                $allCategories = ServiceCategory::pluck('id')->toArray();
-                $serviceHighlight->syncServices($allCategories, []);
+                $serviceHighlight->roomTypes()->detach();
+                $serviceHighlight->rooms()->detach();
             } else {
-                // Attach selected categories dan/atau room types
-                $categoryIds = $validated['selected_categories'] ?? [];
-                $roomTypeIds = $validated['selected_room_types'] ?? [];
-                
-                // Validasi: minimal pilih salah satu
-                if (empty($categoryIds) && empty($roomTypeIds)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Please select at least one service category or room type'
-                    ], 422);
-                }
-                
-                $serviceHighlight->syncServices($categoryIds, $roomTypeIds);
-            }
+                $serviceHighlight->roomTypes()->sync($validated['selected_room_types'] ?? []);
 
-            // Sync rooms
-            $serviceHighlight->rooms()->sync($validated['selected_rooms'] ?? []);
+                // Sync rooms, preserving rooms from other branches for regular admins
+                if ($this->canBypassLocation()) {
+                    $serviceHighlight->rooms()->sync($validated['selected_rooms'] ?? []);
+                } else {
+                    $currentAdminLocationId = $this->currentLocationId();
+                    $otherBranchRoomIds = $serviceHighlight->rooms()
+                        ->where('location_id', '!=', $currentAdminLocationId)
+                        ->pluck('rooms.id')
+                        ->toArray();
+                    $newBranchRoomIds = Room::where('location_id', $currentAdminLocationId)
+                        ->whereIn('id', $validated['selected_rooms'] ?? [])
+                        ->pluck('id')
+                        ->toArray();
+                    $serviceHighlight->rooms()->sync(array_merge($otherBranchRoomIds, $newBranchRoomIds));
+                }
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Highlight updated successfully',
-                'highlight' => $serviceHighlight->load(['serviceCategories', 'roomTypes', 'rooms']) // ✅ Load categories
+                'highlight' => $serviceHighlight->load(['roomTypes', 'rooms']),
             ]);
 
         } catch (\Exception $e) {
             \Log::error('Update highlight error: ' . $e->getMessage());
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to update highlight',
-                'error' => config('app.debug') ? $e->getMessage() : null
+                'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
     }
@@ -207,28 +202,25 @@ class ServiceHighlightController extends Controller
     /**
      * Remove the specified highlight
      */
-        public function destroy(ServiceHighlight $serviceHighlight): JsonResponse
+    public function destroy(ServiceHighlight $serviceHighlight): JsonResponse
     {
         try {
-            // ✅ Detach semua relasi dari pivot table
-            \DB::table('service_highlight_room_type')
-                ->where('service_highlight_id', $serviceHighlight->id)
-                ->delete();
-                
+            $serviceHighlight->roomTypes()->detach();
             $serviceHighlight->rooms()->detach();
             $serviceHighlight->delete();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Highlight deleted successfully'
+                'message' => 'Highlight deleted successfully',
             ]);
 
         } catch (\Exception $e) {
             \Log::error('Delete highlight error: ' . $e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete highlight'
-            ], 500);
+                'message' => 'Failed to delete highlight',
+            ]);
         }
     }
 
@@ -239,19 +231,19 @@ class ServiceHighlightController extends Controller
     {
         try {
             $serviceHighlight->update([
-                'is_active' => !$serviceHighlight->is_active
+                'is_active' => !$serviceHighlight->is_active,
             ]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Status updated successfully',
-                'is_active' => $serviceHighlight->is_active
+                'is_active' => $serviceHighlight->is_active,
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to update status'
+                'message' => 'Failed to update status',
             ], 500);
         }
     }
@@ -265,7 +257,7 @@ class ServiceHighlightController extends Controller
             $request->validate([
                 'order' => 'required|array',
                 'order.*.id' => 'required|exists:service_highlights,id',
-                'order.*.sort_order' => 'required|integer'
+                'order.*.sort_order' => 'required|integer',
             ]);
 
             foreach ($request->order as $item) {
@@ -275,14 +267,14 @@ class ServiceHighlightController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Order updated successfully'
+                'message' => 'Order updated successfully',
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to update order'
+                'message' => 'Failed to update order',
             ], 500);
         }
     }
-}
+}

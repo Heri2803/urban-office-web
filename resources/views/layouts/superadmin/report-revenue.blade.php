@@ -85,28 +85,27 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Mitra</label>
                     <select x-model="filters.mitra" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="">All Mitra</option>
-                        <option value="PT SBY Office">PT SBY Office</option>
-                        <option value="PT JKT Workspace">PT JKT Workspace</option>
+                        <template x-for="m in mitras" :key="m">
+                            <option :value="m" x-text="m"></option>
+                        </template>
                     </select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Branch</label>
                     <select x-model="filters.branch" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="">All Branches</option>
-                        <option value="Surabaya Center">Surabaya Center</option>
-                        <option value="Jakarta Selatan">Jakarta Selatan</option>
-                        <option value="Surabaya Timur">Surabaya Timur</option>
-                        <option value="Jakarta Barat">Jakarta Barat</option>
+                        <template x-for="b in branches" :key="b">
+                            <option :value="b" x-text="b"></option>
+                        </template>
                     </select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Service Type</label>
                     <select x-model="filters.service" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="">All Services</option>
-                        <option value="Meeting Room">Meeting Room</option>
-                        <option value="Private Office">Private Office</option>
-                        <option value="Coworking Space">Coworking Space</option>
-                        <option value="Event Space">Event Space</option>
+                        <template x-for="s in services" :key="s">
+                            <option :value="s" x-text="s"></option>
+                        </template>
                     </select>
                 </div>
                 <div>
@@ -132,17 +131,26 @@
     </div>
 
     {{-- Revenue Metrics Dashboard --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+    {{-- Catatan: kartu Tax / Mitra Share / Net Revenue sengaja ditunda sampai fase
+         Mitra + Revenue Share (butuh kolom revenue_share di tabel mitra). Hanya metrik
+         yang benar-benar dari data yang ditampilkan di sini. --}}
+    <div class="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl p-4 text-white shadow-lg">
-            <p class="text-xs text-gray-500 mb-1">Total Revenue</p>
-            <p class="text-2xl font-bold text-gray-900" x-text="'Rp ' + metrics.totalRevenue.toLocaleString('id-ID')"></p>
-            <p class="text-xs text-gray-500 mt-25" x-text="'(' + filters.startDate + ' to ' + filters.endDate + ')'"></p>
+            <p class="text-xs text-green-50 mb-1">Total Revenue</p>
+            <p class="text-2xl font-bold" x-text="'Rp ' + metrics.totalRevenue.toLocaleString('id-ID')"></p>
+            <p class="text-xs text-green-50 mt-2">settlement only</p>
         </div>
-        
+
+        <div class="bg-white rounded-xl p-4 shadow-md border border-gray-200">
+            <p class="text-xs text-gray-500 mb-1">Paid Transactions</p>
+            <p class="text-2xl font-bold text-gray-900" x-text="metrics.paidTransactions.toLocaleString('id-ID')"></p>
+            <p class="text-xs text-gray-500 mt-2" x-text="metrics.totalTransactions + ' total (all status)'"></p>
+        </div>
+
         <div class="bg-white rounded-xl p-4 shadow-md border border-gray-200">
             <p class="text-xs text-gray-500 mb-1">Avg. Transaction</p>
             <p class="text-2xl font-bold text-gray-900" x-text="'Rp ' + metrics.avgTransaction.toLocaleString('id-ID')"></p>
-            <p class="text-xs text-gray-500 mt-2" x-text="metrics.totalTransactions + ' transactions'"></p>
+            <p class="text-xs text-gray-500 mt-2">per paid transaction</p>
         </div>
 
         <div class="bg-white rounded-xl p-4 shadow-md border border-gray-200">
@@ -150,30 +158,12 @@
             <p class="text-2xl font-bold" :class="metrics.growth >= 0 ? 'text-green-600' : 'text-red-600'" x-text="(metrics.growth >= 0 ? '+' : '') + metrics.growth + '%'"></p>
             <p class="text-xs text-gray-500 mt-2">vs previous period</p>
         </div>
-
-        <div class="bg-white rounded-xl p-4 shadow-md border border-gray-200">
-            <p class="text-xs text-gray-500 mb-1">Mitra Revenue</p>
-            <p class="text-xl font-bold text-indigo-600" x-text="'Rp ' + metrics.mitraRevenue.toLocaleString('id-ID')"></p>
-            <p class="text-xs text-gray-500 mt-2">Share to mitra</p>
-        </div>
-
-        <div class="bg-white rounded-xl p-4 shadow-md border border-gray-200">
-            <p class="text-xs text-gray-500 mb-1">Tax Paid</p>
-            <p class="text-xl font-bold text-orange-600" x-text="'Rp ' + metrics.taxPaid.toLocaleString('id-ID')"></p>
-            <p class="text-xs text-gray-500 mt-2" x-text="metrics.taxRate + '% tax'"></p>
-        </div>
-
-        <div class="bg-white rounded-xl p-4 shadow-md border border-gray-200">
-            <p class="text-xs text-gray-500 mb-1">Net Revenue</p>
-            <p class="text-xl font-bold text-purple-600" x-text="'Rp ' + metrics.netRevenue.toLocaleString('id-ID')"></p>
-            <p class="text-xs text-gray-500 mt-2">After tax & share</p>
-        </div>
     </div>
 
     {{-- Revenue Comparison Chart --}}
     <div class="bg-white rounded-xl shadow-md border border-gray-200 p-4 sm:p-6">
         <div class="flex justify-between items-center mb-6">
-            <h3 class="text-lg font-semibold text-gray-700">📊 Revenue Comparison: This Month vs Last Month</h3>
+            <h3 class="text-lg font-semibold text-gray-700">📊 Revenue Comparison: Selected Period vs Previous Period</h3>
             <div class="flex items-center space-x-2">
                 <button @click="chartView = 'bar'" 
                         class="px-3 py-1 text-sm rounded-lg"
@@ -191,11 +181,11 @@
         {{-- Comparison Summary --}}
         <div class="grid grid-cols-2 gap-4 mb-6">
             <div class="bg-blue-50 rounded-lg p-4">
-                <p class="text-sm text-blue-700 font-medium mb-2">This Month</p>
+                <p class="text-sm text-blue-700 font-medium mb-2">Selected Period</p>
                 <p class="text-3xl font-bold text-blue-600" x-text="'Rp ' + comparison.thisMonth.toLocaleString('id-ID')"></p>
             </div>
             <div class="bg-gray-50 rounded-lg p-4">
-                <p class="text-sm text-gray-700 font-medium mb-2">Last Month</p>
+                <p class="text-sm text-gray-700 font-medium mb-2">Previous Period</p>
                 <p class="text-3xl font-bold text-gray-600" x-text="'Rp ' + comparison.lastMonth.toLocaleString('id-ID')"></p>
             </div>
         </div>
@@ -229,11 +219,11 @@
         <div class="flex justify-center space-x-6 mt-6 pt-4 border-t">
             <div class="flex items-center space-x-2">
                 <div class="w-4 h-4 bg-blue-500 rounded"></div>
-                <span class="text-sm text-gray-700">This Month</span>
+                <span class="text-sm text-gray-700">Selected Period</span>
             </div>
             <div class="flex items-center space-x-2">
                 <div class="w-4 h-4 bg-gray-400 rounded"></div>
-                <span class="text-sm text-gray-700">Last Month</span>
+                <span class="text-sm text-gray-700">Previous Period</span>
             </div>
         </div>
     </div>
@@ -286,24 +276,8 @@
         </div>
     </div>
 
-    {{-- Revenue by Mitra (if filtered) --}}
-    <div x-show="filters.mitra" class="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl shadow-md border border-purple-200 p-4 sm:p-6">
-        <h3 class="text-lg font-semibold text-purple-900 mb-4">🤝 Revenue Breakdown for Selected Mitra</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="bg-white rounded-lg p-4">
-                <p class="text-xs text-gray-500 mb-1">Total Revenue</p>
-                <p class="text-2xl font-bold text-purple-600" x-text="'Rp ' + mitraBreakdown.total.toLocaleString('id-ID')"></p>
-            </div>
-            <div class="bg-white rounded-lg p-4">
-                <p class="text-xs text-gray-500 mb-1">Mitra Share (70%)</p>
-                <p class="text-2xl font-bold text-indigo-600" x-text="'Rp ' + mitraBreakdown.mitraShare.toLocaleString('id-ID')"></p>
-            </div>
-            <div class="bg-white rounded-lg p-4">
-                <p class="text-xs text-gray-500 mb-1">Company Share (30%)</p>
-                <p class="text-2xl font-bold text-green-600" x-text="'Rp ' + mitraBreakdown.companyShare.toLocaleString('id-ID')"></p>
-            </div>
-        </div>
-    </div>
+    {{-- Catatan: "Revenue Breakdown for Selected Mitra" (bagi hasil 70/30) ditunda
+         sampai fase Mitra + Revenue Share, karena butuh kolom revenue_share nyata. --}}
 
     {{-- Detailed Transaction Table --}}
     <div class="bg-white rounded-xl shadow-md border border-gray-200 p-4 sm:p-6">
@@ -376,8 +350,8 @@
                 of <span class="font-medium" x-text="getPaginationInfo().total"></span> transactions
             </div>
             <div class="flex items-center space-x-2">
-                <button @click="changePage(currentPage - 1)" 
-                        :disabled="currentPage === 1"
+                <button @click="changePage(parseInt(currentPage) - 1)" 
+                        :disabled="parseInt(currentPage) <= 1"
                         class="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                     Previous
                 </button>
@@ -386,7 +360,7 @@
                     <template x-for="page in getPageNumbers()" :key="page">
                         <button @click="changePage(page)"
                                 class="px-3 py-2 border rounded-lg text-sm"
-                                :class="page === currentPage ? 'bg-indigo-600 text-white border-indigo-600' : 'hover:bg-gray-100'">
+                                :class="parseInt(page) === parseInt(currentPage) ? 'bg-indigo-600 text-white border-indigo-600' : 'hover:bg-gray-100'">
                             <span x-text="page"></span>
                         </button>
                     </template>
@@ -396,8 +370,8 @@
                     <span x-text="currentPage"></span> / <span x-text="getTotalPages()"></span>
                 </div>
                 
-                <button @click="changePage(currentPage + 1)" 
-                        :disabled="currentPage === getTotalPages()"
+                <button @click="changePage(parseInt(currentPage) + 1)" 
+                        :disabled="parseInt(currentPage) >= getTotalPages()"
                         class="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                     Next
                 </button>
@@ -422,14 +396,11 @@ document.addEventListener('alpine:init', () => {
         quickDateActive: 'month',
         
         metrics: {
-            totalRevenue: 0,
-            avgTransaction: 0,
-            totalTransactions: 0,
-            growth: 0,
-            mitraRevenue: 0,
-            taxPaid: 0,
-            taxRate: 10, // Simulasi PPN 10%
-            netRevenue: 0,
+            totalRevenue: 0,      // settlement only
+            paidTransactions: 0,  // jumlah transaksi settlement
+            avgTransaction: 0,    // rata-rata per transaksi settlement
+            totalTransactions: 0, // seluruh transaksi dalam periode (semua status)
+            growth: 0,            // vs periode sebelumnya (setara panjang)
         },
 
         comparison: {
@@ -442,17 +413,12 @@ document.addEventListener('alpine:init', () => {
 
         revenueByService: [],
         revenueByBranch: [],
-        
-        mitraBreakdown: {
-            total: 0,
-            mitraRate: 70, // Simulasi 70%
-            companyRate: 30, // Simulasi 30%
-            mitraShare: 0,
-            companyShare: 0,
-        },
 
-        // Data transaksi simulasi (akan difilter dan dipaginasi)
-        allTransactions: [],
+        // Data real dari Backend Controller
+        allTransactions: @json($transactions ?? []),
+        mitras: @json($mitras ?? []),
+        branches: @json($branches ?? []),
+        services: @json($services ?? []),
         
         // State Pagination
         currentPage: 1,
@@ -460,40 +426,7 @@ document.addEventListener('alpine:init', () => {
         
         // --- INITIALIZATION ---
         init() {
-            this.generateDummyData();
-            this.generateReport(); // Generate report on initial load
-        },
-
-        // --- DUMMY DATA GENERATOR ---
-        generateDummyData() {
-            // Generasi Data Transaksi Simulasi
-            const services = ['Meeting Room', 'Private Office', 'Coworking Space', 'Event Space'];
-            const branches = ['Surabaya Center', 'Jakarta Selatan', 'Surabaya Timur', 'Jakarta Barat'];
-            const paymentMethods = ['Midtrans', 'Transfer Bank', 'Cash'];
-            const customers = ['Ahmad Budi', 'Citra Dewi', 'Eka Fajar', 'Gita Haris', 'Indra Jaya'];
-            const statuses = ['settlement', 'pending'];
-            const today = new Date();
-            const last60Days = new Date(today.getTime() - (60 * 24 * 60 * 60 * 1000));
-
-            for (let i = 1; i <= 100; i++) {
-                const randomDate = new Date(last60Days.getTime() + Math.random() * (today.getTime() - last60Days.getTime()));
-                const dateString = randomDate.toISOString().split('T')[0];
-                const timeString = randomDate.toTimeString().split(' ')[0].substring(0, 5);
-                const randomAmount = Math.floor(Math.random() * 900000) + 100000;
-
-                this.allTransactions.push({
-                    id: 'TRX-' + Math.floor(Math.random() * 900000 + 100000),
-                    date: dateString,
-                    time: timeString,
-                    amount: randomAmount,
-                    customer: customers[Math.floor(Math.random() * customers.length)],
-                    service: services[Math.floor(Math.random() * services.length)],
-                    branch: branches[Math.floor(Math.random() * branches.length)],
-                    status: statuses[Math.floor(Math.random() * statuses.length)],
-                    paymentMethod: paymentMethods[Math.floor(Math.random() * paymentMethods.length)],
-                    mitra: Math.random() < 0.5 ? 'PT SBY Office' : 'PT JKT Workspace',
-                });
-            }
+            this.generateReport(); // Generate report on initial load strictly from real DB data
         },
 
         // --- FILTER LOGIC ---
@@ -538,89 +471,109 @@ document.addEventListener('alpine:init', () => {
             this.generateReport();
         },
 
-        // --- REPORT GENERATION (CORE LOGIC) ---
+        // --- REPORT GENERATION (CORE LOGIC, DATA NYATA) ---
         generateReport() {
-            const filtered = this.getFilteredTransactions();
-            const totalRevenue = filtered.reduce((sum, t) => sum + t.amount, 0);
-            
-            // 1. Calculate Metrics
+            const startMs = new Date(this.filters.startDate).getTime();
+            const endMs = this.endOfDay(this.filters.endDate);
+
+            // Basis periode (tanpa filter status) & subset settlement untuk metrik revenue.
+            const periodTx = this.periodBase(startMs, endMs);
+            const settlementTx = periodTx.filter(t => t.status === 'settlement');
+            const totalRevenue = settlementTx.reduce((sum, t) => sum + t.amount, 0);
+
+            // 1. Metrik (revenue = settlement only)
             this.metrics.totalRevenue = totalRevenue;
-            this.metrics.totalTransactions = filtered.length;
-            this.metrics.avgTransaction = filtered.length > 0 ? Math.round(totalRevenue / filtered.length) : 0;
-            this.metrics.taxPaid = Math.round(totalRevenue * (this.metrics.taxRate / 100));
-            this.metrics.mitraRevenue = Math.round(totalRevenue * (this.mitraBreakdown.mitraRate / 100)); // Simulasi
-            this.metrics.netRevenue = totalRevenue - this.metrics.taxPaid - this.metrics.mitraRevenue;
-            
-            // Simulasi Growth (contoh: pertumbuhan 5% dari periode sebelumnya)
-            this.metrics.growth = Math.round(((totalRevenue / 1.05) / totalRevenue - 1) * 100 * 100) / 100;
-            if(Math.random() < 0.5) this.metrics.growth *= -1; // Random positif/negatif
+            this.metrics.paidTransactions = settlementTx.length;
+            this.metrics.totalTransactions = periodTx.length;
+            this.metrics.avgTransaction = settlementTx.length > 0 ? Math.round(totalRevenue / settlementTx.length) : 0;
 
-            // 2. Generate Comparison Data (Simulasi)
-            this.generateComparisonData(filtered);
+            // 2. Growth nyata vs periode sebelumnya (panjang setara, tepat sebelum start)
+            const lengthMs = Math.max(endMs - startMs, 24 * 60 * 60 * 1000);
+            const prevEnd = startMs - 1;
+            const prevStart = prevEnd - lengthMs;
+            const prevRevenue = this.periodBase(prevStart, prevEnd)
+                .filter(t => t.status === 'settlement')
+                .reduce((sum, t) => sum + t.amount, 0);
+            this.metrics.growth = prevRevenue > 0
+                ? Math.round((totalRevenue - prevRevenue) / prevRevenue * 1000) / 10
+                : (totalRevenue > 0 ? 100 : 0);
 
-            // 3. Generate Service & Branch Breakdown
-            this.generateBreakdown(filtered);
+            // 3. Comparison (periode ini vs sebelumnya) + breakdown per week nyata
+            this.generateComparisonData(startMs, endMs, prevStart, prevEnd, totalRevenue, prevRevenue);
 
-            // 4. Mitra Breakdown (jika filter mitra aktif)
-            if (this.filters.mitra) {
-                this.mitraBreakdown.total = totalRevenue;
-                this.mitraBreakdown.mitraShare = Math.round(totalRevenue * (this.mitraBreakdown.mitraRate / 100));
-                this.mitraBreakdown.companyShare = totalRevenue - this.mitraBreakdown.mitraShare;
-            } else {
-                 this.mitraBreakdown.total = 0;
-            }
-            
-            this.currentPage = 1; // Reset page after new report
+            // 4. Breakdown Service & Branch (settlement only)
+            this.generateBreakdown(settlementTx, totalRevenue);
+
+            this.currentPage = 1;
         },
 
-        getFilteredTransactions() {
-            const start = new Date(this.filters.startDate).getTime();
-            const end = new Date(this.filters.endDate).getTime();
-            
+        // Basis periode: filter tanggal + mitra/branch/service (TANPA filter status).
+        periodBase(startMs, endMs) {
             return this.allTransactions.filter(t => {
                 const tDate = new Date(t.date).getTime();
-                const dateMatch = tDate >= start && tDate <= end;
+                const dateMatch = tDate >= startMs && tDate <= endMs;
                 const mitraMatch = !this.filters.mitra || t.mitra === this.filters.mitra;
                 const branchMatch = !this.filters.branch || t.branch === this.filters.branch;
                 const serviceMatch = !this.filters.service || t.service === this.filters.service;
-                const statusMatch = !this.filters.paymentStatus || t.status === this.filters.paymentStatus;
-
-                return dateMatch && mitraMatch && branchMatch && serviceMatch && statusMatch;
-            }).sort((a, b) => new Date(b.date) - new Date(a.date)); // Sort by date descending
+                return dateMatch && mitraMatch && branchMatch && serviceMatch;
+            });
         },
-        
-        generateComparisonData(currentPeriodTransactions) {
-            // Simulasi data untuk "This Month" (sebenarnya data yang difilter)
-            this.comparison.thisMonth = currentPeriodTransactions.reduce((sum, t) => sum + t.amount, 0);
 
-            // Simulasi data untuk "Last Month" (contoh: 5% lebih rendah)
-            this.comparison.lastMonth = Math.round(this.comparison.thisMonth / 1.05 * (Math.random() * 0.2 + 0.9));
+        // Tabel detail: seluruh filter TERMASUK status.
+        getFilteredTransactions() {
+            const startMs = new Date(this.filters.startDate).getTime();
+            const endMs = this.endOfDay(this.filters.endDate);
 
-            // Simulasi Data Mingguan
-            const weeklyData = [];
-            const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
-            let maxVal = 0;
+            return this.periodBase(startMs, endMs)
+                .filter(t => !this.filters.paymentStatus || t.status === this.filters.paymentStatus)
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+        },
 
-            for(let i=0; i < weeks.length; i++) {
-                const thisW = Math.round(this.comparison.thisMonth * (0.2 + Math.random() * 0.05));
-                const lastW = Math.round(this.comparison.lastMonth * (0.2 + Math.random() * 0.05));
-                
-                weeklyData.push({
-                    label: weeks[i],
-                    thisMonth: thisW,
-                    lastMonth: lastW
+        endOfDay(dateStr) {
+            const d = new Date(dateStr);
+            d.setHours(23, 59, 59, 999);
+            return d.getTime();
+        },
+
+        generateComparisonData(startMs, endMs, prevStart, prevEnd, thisRevenue, lastRevenue) {
+            this.comparison.thisMonth = thisRevenue;
+            this.comparison.lastMonth = lastRevenue;
+
+            // Bagi masing-masing periode jadi 4 segmen setara, jumlahkan revenue settlement.
+            const buckets = (s, e) => {
+                const seg = (e - s) / 4;
+                const totals = [0, 0, 0, 0];
+                this.allTransactions.forEach(t => {
+                    if (t.status !== 'settlement') return;
+                    if (this.filters.mitra && t.mitra !== this.filters.mitra) return;
+                    if (this.filters.branch && t.branch !== this.filters.branch) return;
+                    if (this.filters.service && t.service !== this.filters.service) return;
+                    const tMs = new Date(t.date).getTime();
+                    if (tMs < s || tMs > e) return;
+                    let idx = Math.floor((tMs - s) / seg);
+                    if (idx > 3) idx = 3;
+                    if (idx < 0) idx = 0;
+                    totals[idx] += t.amount;
                 });
-                maxVal = Math.max(maxVal, thisW, lastW);
-            }
+                return totals;
+            };
+
+            const thisB = buckets(startMs, endMs);
+            const lastB = buckets(prevStart, prevEnd);
+            const labels = ['Seg 1', 'Seg 2', 'Seg 3', 'Seg 4'];
+            let maxVal = 0;
+            const weeklyData = labels.map((label, i) => {
+                maxVal = Math.max(maxVal, thisB[i], lastB[i]);
+                return { label, thisMonth: thisB[i], lastMonth: lastB[i] };
+            });
 
             this.comparison.weeklyData = weeklyData;
-            this.comparison.maxValue = maxVal * 1.1; // Tambah 10% agar batang tidak menyentuh puncak
+            this.comparison.maxValue = maxVal > 0 ? maxVal * 1.1 : 1;
         },
 
-        generateBreakdown(filtered) {
+        generateBreakdown(filtered, total) {
             const serviceMap = {};
             const branchMap = {};
-            let total = this.metrics.totalRevenue;
 
             // Agregasi
             filtered.forEach(t => {
@@ -653,37 +606,53 @@ document.addEventListener('alpine:init', () => {
 
         // --- EXPORT & PRINT LOGIC ---
         exportReport(type) {
-            alert(`Simulasi: Laporan Pendapatan untuk periode ${this.filters.startDate} hingga ${this.filters.endDate} akan diekspor sebagai ${type.toUpperCase()}.`);
+            const params = new URLSearchParams({
+                format: type,
+                startDate: this.filters.startDate || '',
+                endDate: this.filters.endDate || '',
+                mitra: this.filters.mitra || '',
+                branch: this.filters.branch || '',
+                service: this.filters.service || '',
+                paymentStatus: this.filters.paymentStatus || '',
+            });
+            window.location.href = "{{ route('superadmin.reports.revenue.export') }}?" + params.toString();
         },
 
         printReport() {
-            alert("Simulasi: Membuka dialog cetak untuk Laporan Pendapatan...");
-            // window.print(); // Anda dapat menggunakan ini untuk cetak nyata
+            window.print();
         },
 
         // --- PAGINATION LOGIC ---
         getTotalPages() {
             const total = this.getFilteredTransactions().length;
-            return Math.ceil(total / this.transactionsPerPage);
+            const perPage = parseInt(this.transactionsPerPage) || 10;
+            return Math.max(1, Math.ceil(total / perPage));
         },
 
         getCurrentPageTransactions() {
             const filtered = this.getFilteredTransactions();
-            const start = (this.currentPage - 1) * this.transactionsPerPage;
-            const end = start + parseInt(this.transactionsPerPage); // Pastikan transactionsPerPage adalah angka
+            const perPage = parseInt(this.transactionsPerPage) || 10;
+            const page = parseInt(this.currentPage) || 1;
+            const start = (page - 1) * perPage;
+            const end = start + perPage;
             return filtered.slice(start, end);
         },
 
         changePage(page) {
-            if (page >= 1 && page <= this.getTotalPages()) {
-                this.currentPage = page;
+            const totalPages = this.getTotalPages();
+            const p = parseInt(page, 10);
+            if (!isNaN(p) && p >= 1 && p <= totalPages) {
+                this.currentPage = p;
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         },
 
         getPaginationInfo() {
             const total = this.getFilteredTransactions().length;
-            const start = (this.currentPage - 1) * this.transactionsPerPage + 1;
-            const end = Math.min(this.currentPage * this.transactionsPerPage, total);
+            const perPage = parseInt(this.transactionsPerPage) || 10;
+            const page = parseInt(this.currentPage) || 1;
+            const start = total > 0 ? (page - 1) * perPage + 1 : 0;
+            const end = Math.min(page * perPage, total);
             
             return {
                 start,
@@ -694,10 +663,9 @@ document.addEventListener('alpine:init', () => {
 
         getPageNumbers() {
             const totalPages = this.getTotalPages();
-            const currentPage = this.currentPage;
+            const currentPage = parseInt(this.currentPage) || 1;
             const pages = [];
 
-            // Tampilkan 5 halaman di tengah
             let startPage = Math.max(1, currentPage - 2);
             let endPage = Math.min(totalPages, currentPage + 2);
 

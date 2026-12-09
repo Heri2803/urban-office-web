@@ -300,14 +300,12 @@
                 <div class="space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Mitra <span class="text-red-500">*</span></label>
-                            <select x-model="branchForm.mitra" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="">Select mitra...</option>
-                                <option value="PT XYZ Indonesia">PT XYZ Indonesia</option>
-                                <option value="CV ABC Jaya">CV ABC Jaya</option>
-                                <option value="PT DEF Makmur">PT DEF Makmur</option>
-                                <option value="PT GHI Sejahtera">PT GHI Sejahtera</option>
-                                <option value="CV JKL Utama">CV JKL Utama</option>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Mitra</label>
+                            <select x-model="branchForm.mitra_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Tanpa Mitra</option>
+                                <template x-for="m in mitras" :key="m.id">
+                                    <option :value="m.id" x-text="m.nama_lengkap_ktp"></option>
+                                </template>
                             </select>
                         </div>
 
@@ -318,14 +316,11 @@
 
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">City <span class="text-red-500">*</span></label>
-                            <select x-model="branchForm.city" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="">Select city...</option>
-                                <option value="Surabaya">Surabaya</option>
-                                <option value="Jakarta">Jakarta</option>
-                                <option value="Bandung">Bandung</option>
-                                <option value="Semarang">Semarang</option>
-                                <option value="Yogyakarta">Yogyakarta</option>
-                                <option value="Malang">Malang</option>
+                            <select x-model="branchForm.city_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Pilih kota...</option>
+                                <template x-for="c in cities" :key="c.id">
+                                    <option :value="c.id" x-text="c.name"></option>
+                                </template>
                             </select>
                         </div>
 
@@ -336,7 +331,8 @@
 
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Total Rooms</label>
-                            <input type="number" x-model="branchForm.rooms" min="0" placeholder="Number of rooms" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="text" :value="(branchForm.rooms || 0) + ' Unit Room Terdaftar'" disabled class="w-full px-3 py-2 border border-blue-200 bg-blue-50/50 font-bold text-blue-700 rounded-lg text-sm">
+                            <p class="text-xs text-gray-500 mt-1">Dapat dikelola di menu <a href="{{ route('superadmin.room-management.all') }}" class="text-blue-600 font-semibold underline">Room Management</a>.</p>
                         </div>
 
                         <div>
@@ -470,16 +466,52 @@
                             <p class="text-sm text-gray-500">No admins assigned yet</p>
                         </div>
                     </div>
+
+                    {{-- Room Inventory Breakdown --}}
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-sm font-semibold text-gray-700">
+                                Daftar Ruangan / Rooms (<span x-text="selectedBranch?.roomList?.length || selectedBranch?.rooms || 0"></span> Unit)
+                            </h4>
+                            <a href="{{ route('superadmin.room-management.all') }}" class="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1">
+                                <span>🏨</span> Kelola di Room Management &rarr;
+                            </a>
+                        </div>
+
+                        <div x-show="selectedBranch?.roomList && selectedBranch.roomList.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto p-1 bg-gray-50 rounded-lg border border-gray-200">
+                            <template x-for="rm in selectedBranch?.roomList" :key="rm.id">
+                                <div class="bg-white border border-gray-200 rounded-lg p-2.5 flex items-center justify-between shadow-sm">
+                                    <div class="min-w-0 pr-2">
+                                        <p class="text-xs font-bold text-gray-800 truncate" x-text="rm.name || rm.number"></p>
+                                        <p class="text-[11px] text-gray-500" x-text="rm.type + ' (' + rm.capacity + ' Org)'"></p>
+                                    </div>
+                                    <span :class="{
+                                        'bg-green-100 text-green-700': rm.status === 'available',
+                                        'bg-yellow-100 text-yellow-700': rm.status === 'occupied',
+                                        'bg-red-100 text-red-700': rm.status === 'maintenance'
+                                    }" class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase whitespace-nowrap" x-text="rm.status"></span>
+                                </div>
+                            </template>
+                        </div>
+                        <div x-show="!selectedBranch?.roomList || selectedBranch.roomList.length === 0" class="bg-gray-50 rounded-lg p-3 text-center border border-gray-200">
+                            <p class="text-xs text-gray-500">Belum ada unit kamar didaftarkan untuk cabang ini.</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-3 mt-6 pt-6 border-t border-gray-200">
-                    <button @click="editBranch(selectedBranch)" class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium">
-                        Edit Branch
+                    <button @click="editBranch(selectedBranch)" class="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition font-semibold text-sm shadow-sm flex items-center justify-center gap-1.5">
+                        <span>✏️</span> Edit Branch
                     </button>
-                    <button @click="manageAdmins(selectedBranch)" class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium">
-                        Manage Admins
+                    <button @click="toggleBranchStatus(selectedBranch)" 
+                            :class="selectedBranch && selectedBranch.status === 'active' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700'"
+                            class="flex-1 px-4 py-2.5 bg-amber-500 text-white rounded-lg transition font-semibold text-sm shadow-sm flex items-center justify-center gap-1.5">
+                        <span>⚡</span> <span x-text="selectedBranch && selectedBranch.status === 'active' ? 'Nonaktifkan Cabang' : 'Aktifkan Cabang'"></span>
                     </button>
-                    <button @click="showDetailModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium">
+                    <button @click="manageAdmins(selectedBranch)" class="flex-1 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition font-semibold text-sm shadow-sm flex items-center justify-center gap-1.5">
+                        <span>👥</span> Manage Admins
+                    </button>
+                    <button @click="showDetailModal = false" class="flex-1 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 rounded-lg transition font-semibold text-sm">
                         Close
                     </button>
                 </div>
@@ -523,19 +555,27 @@ function branchManagementData() {
 
         // Branch Form
         branchForm: {
-            mitra: '',
+            id: null,
+            mitra_id: '',
+            city_id: '',
             name: '',
-            city: '',
             address: '',
-            rooms: 0,
             openTime: '08:00',
             closeTime: '17:00',
             status: 'active',
             phone: ''
         },
 
-        // All Branches Data
-        allBranches: [
+        // Data referensi untuk dropdown form (dari server)
+        mitras: @json($mitras),
+        cities: @json($cities),
+        saving: false,
+
+        // Data cabang nyata dari server (menggantikan data mock lama)
+        allBranches: @json($branches),
+
+        /* === data mock lama dinonaktifkan ===
+        _mock: [
             {
                 id: 1,
                 mitra: 'PT XYZ Indonesia',
@@ -668,7 +708,8 @@ function branchManagementData() {
                 closeTime: '17:00',
                 adminList: []
             }
-        ],
+        ]
+        === akhir data mock === */
 
         // Initialize
         init() {
@@ -731,10 +772,10 @@ function branchManagementData() {
         },
 
         get canSubmitBranch() {
-            return this.branchForm.mitra && 
-                   this.branchForm.name && 
-                   this.branchForm.city && 
-                   this.branchForm.address;
+            return this.branchForm.name &&
+                   this.branchForm.city_id &&
+                   this.branchForm.address &&
+                   !this.saving;
         },
 
         // Methods
@@ -776,11 +817,11 @@ function branchManagementData() {
             this.editMode = true;
             this.selectedBranch = branch;
             this.branchForm = {
-                mitra: branch.mitra,
+                id: branch.id,
+                mitra_id: branch.mitra_id ?? '',
+                city_id: branch.city_id ?? '',
                 name: branch.name,
-                city: branch.city,
                 address: branch.address,
-                rooms: branch.rooms,
                 openTime: branch.openTime,
                 closeTime: branch.closeTime,
                 status: branch.status,
@@ -795,11 +836,11 @@ function branchManagementData() {
             this.editMode = false;
             this.selectedBranch = null;
             this.branchForm = {
-                mitra: '',
+                id: null,
+                mitra_id: '',
+                city_id: '',
                 name: '',
-                city: '',
                 address: '',
-                rooms: 0,
                 openTime: '08:00',
                 closeTime: '17:00',
                 status: 'active',
@@ -807,22 +848,75 @@ function branchManagementData() {
             };
         },
 
-        submitBranchForm() {
-            if (this.editMode) {
-                alert('Updating branch: ' + this.branchForm.name);
-            } else {
-                alert('Adding new branch: ' + this.branchForm.name);
+        async submitBranchForm() {
+            if (!this.canSubmitBranch) return;
+            this.saving = true;
+            const payload = {
+                name: this.branchForm.name,
+                mitra_id: this.branchForm.mitra_id || null,
+                city_id: this.branchForm.city_id || null,
+                address: this.branchForm.address,
+                phone: this.branchForm.phone || null,
+                open_time: this.branchForm.openTime || null,
+                close_time: this.branchForm.closeTime || null,
+                is_active: this.branchForm.status === 'active',
+            };
+            const url = this.editMode ? `/superadmin/branches/${this.branchForm.id}` : '/superadmin/branches';
+            const method = this.editMode ? 'PUT' : 'POST';
+            try {
+                const res = await this.apiRequest(url, method, payload);
+                if (res.success) {
+                    this.allBranches = res.branches;
+                    this.calculateStats();
+                    this.closeAddBranchModal();
+                    alert(res.message);
+                } else {
+                    alert(res.message || 'Gagal menyimpan cabang.');
+                }
+            } catch (e) {
+                alert('Terjadi kesalahan: ' + e.message);
+            } finally {
+                this.saving = false;
             }
-            this.closeAddBranchModal();
+        },
+
+        async toggleBranchStatus(branch) {
+            const aksi = branch.status === 'active' ? 'Nonaktifkan' : 'Aktifkan';
+            if (!confirm(aksi + ' cabang "' + branch.name + '"?')) return;
+            try {
+                const res = await this.apiRequest(`/superadmin/branches/${branch.id}/toggle`, 'POST', {});
+                if (res.success) {
+                    this.allBranches = res.branches;
+                    this.calculateStats();
+                    this.showDetailModal = false;
+                    alert(res.message);
+                }
+            } catch (e) {
+                alert('Gagal mengubah status: ' + e.message);
+            }
+        },
+
+        async apiRequest(url, method, body) {
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            const res = await fetch(url, {
+                method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token,
+                },
+                body: JSON.stringify(body),
+            });
+            return await res.json();
         },
 
         manageAdmins(branch) {
-            alert('Redirecting to admin management for: ' + branch.name);
-            // window.location.href = '/superadmin/branch/' + branch.id + '/admins';
+            // Diarahkan ke User Management (slice berikutnya) dengan filter cabang.
+            window.location.href = '/superadmin/user-management/user-manage-all?location_id=' + branch.id;
         },
 
         exportData() {
-            alert('Exporting branch data to Excel...');
+            alert('Export akan tersedia pada slice Reports & Analytics.');
         }
     }
 }

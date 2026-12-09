@@ -60,8 +60,7 @@ class PromoService
 
         $now = Carbon::now();
 
-        // Cek tanggal — bandingkan ke awal/akhir hari, bukan jam mentah, supaya promo yang
-        // start_date/end_date-nya "hari ini" tetap valid sepanjang hari itu.
+        // Cek tanggal
         if ($now->lt($promo->start_date->copy()->startOfDay())) {
             $startStr = $promo->start_date->format('d M Y');
             return $this->fail("Kode promo belum bisa digunakan. Mulai berlaku: {$startStr}.");
@@ -77,8 +76,7 @@ class PromoService
                 return $this->fail('Anda harus login untuk menggunakan promo ini.');
             }
             
-            // Check in promo_user - harus benar-benar sudah diklaim user (bukan sekadar
-            // ditarget/air-drop admin), dan belum pernah dipakai.
+            // Check in promo_user
             $isClaimed = DB::table('promo_user')
                 ->where('promo_id', $promo->id)
                 ->where('user_id', $userId)
@@ -114,10 +112,15 @@ class PromoService
         }
 
         // Cek tipe layanan
-        $serviceTypes = $promo->service_types ?? [];
+        $serviceTypes = array_map(fn($s) => Str::slug($s), $promo->service_types ?? []);
         $roomTypeSlug = Str::slug($roomType);
         if (!empty($serviceTypes) && !in_array($roomTypeSlug, $serviceTypes) && !in_array('all-services', $serviceTypes)) {
             return $this->fail('Promo tidak berlaku untuk jenis layanan ini.');
+        }
+
+        // Cek apakah promo memiliki nominal potongan (mencegah banner iklan murni Rp 0 dipakai sebagai kode promo)
+        if ((float) $promo->discount_amount <= 0) {
+            return $this->fail('Kode promo ini tidak memiliki potongan diskon.');
         }
 
         // Cek minimum transaksi

@@ -3,11 +3,36 @@
 namespace App\Traits;
 
 use App\Models\Contract;
+use App\Services\PrivateOffice\LeasePeriodService;
+use Carbon\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 trait DocumentHelperTrait
 {
+    private function calculateEndDate($transaction, Carbon $start): string
+    {
+        if (!empty($transaction->custom_end_date)) {
+            return Carbon::parse($transaction->custom_end_date)->toDateString();
+        }
+
+        $end = $start->copy();
+        if ($transaction->tahun > 0) {
+            $end->addYears($transaction->tahun);
+        } elseif ($transaction->bulan > 0) {
+            $end->addMonths($transaction->bulan);
+        } elseif ($transaction->minggu > 0) {
+            $end->addWeeks($transaction->minggu);
+        } elseif ($transaction->hari > 0) {
+            $end->addDays($transaction->hari);
+        } else {
+            $end->addYear();
+        }
+
+        return $end->subDay()->toDateString();
+    }
+
     /**
      * Konversi nominal Rupiah ke terbilang Indonesia
      * Contoh: 5005000 → "lima juta lima ribu"
@@ -49,19 +74,47 @@ trait DocumentHelperTrait
      */
     private function numberToWords(int $number): string
     {
-        $words = [
-            1  => 'satu',        2  => 'dua',          3  => 'tiga',
-            4  => 'empat',       5  => 'lima',          6  => 'enam',
-            7  => 'tujuh',       8  => 'delapan',       9  => 'sembilan',
-            10 => 'sepuluh',     11 => 'sebelas',       12 => 'dua belas',
-            13 => 'tiga belas',  14 => 'empat belas',   15 => 'lima belas',
-            16 => 'enam belas',  17 => 'tujuh belas',   18 => 'delapan belas',
-            19 => 'sembilan belas', 20 => 'dua puluh',
-            24 => 'dua puluh empat', 36 => 'tiga puluh enam',
-            48 => 'empat puluh delapan', 60 => 'enam puluh',
-        ];
+        if ($number <= 0) {
+            return (string) $number;
+        }
 
-        return $words[$number] ?? (string) $number;
+        return $this->amountToWords($number);
+    }
+
+    /**
+     * Format teks durasi kontrak berdasarkan rentang start_date dan end_date
+     * Contoh: 12 bulan -> "1 (satu) tahun", 14 bulan 10 hari -> "14 (empat belas) bulan 10 (sepuluh) hari"
+     */
+    private function formatDurationText($startDate, $endDate, $defaultBulan = null, $defaultTahun = null): string
+    {
+        if ($startDate && $endDate) {
+            $start = \Carbon\Carbon::parse($startDate)->startOfDay();
+            $end   = \Carbon\Carbon::parse($endDate)->startOfDay();
+
+            if ($end->gte($start)) {
+                $period = LeasePeriodService::decomposeInclusivePeriod($start->toDateString(), $end->toDateString());
+                $months = (int) $period['months'];
+                $days   = (int) $period['days'];
+
+                if ($days === 0 && $months > 0 && $months % 12 === 0) {
+                    $years = intdiv($months, 12);
+                    return $years . ' (' . $this->numberToWords($years) . ') tahun';
+                }
+
+                return LeasePeriodService::formatDurationText(
+                    $months,
+                    $days,
+                    fn (int $n) => $this->numberToWords($n)
+                );
+            }
+        }
+
+        if ($defaultTahun && $defaultTahun > 0) {
+            return $defaultTahun . ' (' . $this->numberToWords($defaultTahun) . ') tahun';
+        }
+
+        $bulan = $defaultBulan ?? 12;
+        return $bulan . ' (' . $this->numberToWords($bulan) . ') bulan';
     }
 
     /**
@@ -116,6 +169,93 @@ trait DocumentHelperTrait
                     ->errorCorrection('H')
                     ->generate($url);
 
-        return 'data:image/svg+xml;base64,' . base64_encode($qrSvg);
+        // Bersihkan XML declaration jika ada agar parser DomPDF tidak error
+        $cleanSvg = preg_replace('/<\?xml.*?\?>/i', '', (string) $qrSvg);
+
+        return 'data:image/svg+xml;base64,' . base64_encode(trim($cleanSvg));
+    }
+
+    // =========================================================
+    // TANDA TANGAN (TTD)
+    // =========================================================
+
+    /**
+     * TTD Pihak Pertama (Direktur) — gambar STATIS dari template asset
+     * `public/assets/TT.png`. Dikembalikan sebagai data URI base64
+     * agar aman di-embed oleh DomPDF (tidak perlu akses filesystem saat render).
+     */
+    private function directorSignatureBase64(): ?string
+    {
+        $path = public_path('assets/TT.png');
+
+        if (!is_file($path)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,' . base64_encode(file_get_contents($path));
+    }
+
+    /**
+     * TTD Pihak Kedua (customer) yang tersimpan → data URI untuk PDF.
+     *
+     * @param  \App\Models\Contract|\App\Models\Addendum  $entity  punya kolom signature_path
+     */
+    private function customerSignatureBase64($entity): ?string
+    {
+        if (empty($entity->signature_path) || !Storage::disk('public')->exists($entity->signature_path)) {
+            return null;
+        }
+
+        $bytes = Storage::disk('public')->get($entity->signature_path);
+        $mime  = Storage::disk('public')->mimeType($entity->signature_path) ?: 'image/png';
+
+        return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+    }
+
+    /**
+     * E-Materai yang tersimpan → data URI untuk PDF.
+     *
+     * @param  \App\Models\Contract|\App\Models\Addendum  $entity  punya kolom ematerai_path
+     */
+    private function emateraiBase64($entity): ?string
+    {
+        if (empty($entity->ematerai_path) || !Storage::disk('public')->exists($entity->ematerai_path)) {
+            return null;
+        }
+
+        $bytes = Storage::disk('public')->get($entity->ematerai_path);
+        $mime  = Storage::disk('public')->mimeType($entity->ematerai_path) ?: 'image/png';
+
+        return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+    }
+
+    /**
+     * Simpan gambar TTD dari canvas (data URL base64) ke storage publik.
+     * Mengembalikan path relatif (mis. "signatures/contract-12-...png").
+     *
+     * @throws \InvalidArgumentException bila data URL tidak valid / rusak / terlalu besar.
+     */
+    private function storeSignatureImage(string $dataUrl, string $prefix): string
+    {
+        if (!preg_match('#^data:image/(png|jpe?g);base64,#', $dataUrl, $m)) {
+            throw new \InvalidArgumentException('Format tanda tangan tidak valid.');
+        }
+
+        $ext  = ($m[1] === 'jpg') ? 'jpeg' : $m[1];
+        $data = substr($dataUrl, strpos($dataUrl, ',') + 1);
+        $data = base64_decode(strtr($data, ' ', '+'), true);
+
+        if ($data === false || strlen($data) < 100) {
+            throw new \InvalidArgumentException('Data tanda tangan rusak atau kosong.');
+        }
+
+        if (strlen($data) > 2 * 1024 * 1024) { // maks 2 MB
+            throw new \InvalidArgumentException('Ukuran tanda tangan terlalu besar (maks 2MB).');
+        }
+
+        $path = 'signatures/' . $prefix . '-' . now()->format('YmdHis') . '-' . Str::random(6) . '.' . $ext;
+        Storage::disk('public')->put($path, $data);
+
+        return $path;
     }
 }

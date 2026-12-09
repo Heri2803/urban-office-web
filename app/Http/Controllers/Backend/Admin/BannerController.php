@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend\Admin;
 
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreBannerRequest;
 use App\Http\Requests\Admin\UpdateBannerRequest;
@@ -11,11 +12,14 @@ use App\Models\PromoCategory;
 use App\Models\PromoType;
 use App\Services\PromoService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class BannerController extends Controller
 {
+    use ScopesByLocation;
     /**
      * Display banner management page
      */
@@ -46,11 +50,26 @@ class BannerController extends Controller
             $promoTypeIds = $promoTypes->pluck('id');
 
             // Load semua promo berdasarkan active types
-            $banners = Promo::with(['category', 'type'])
+            $bannersQuery = Promo::with(['category', 'type', 'users:id,name,email'])
                         ->whereIn('promo_type_id', $promoTypeIds)
                         ->orderBy('priority', 'desc')
-                        ->orderBy('created_at', 'desc')
-                        ->get();
+                        ->orderBy('created_at', 'desc');
+
+            if (!$this->canBypassLocation()) {
+                $adminLocationId = optional(auth()->user())->location_id;
+                if (is_null($adminLocationId)) {
+                    $bannersQuery->whereRaw('1 = 0');
+                } else {
+                    $bannersQuery->where(function ($q) use ($adminLocationId) {
+                        $q->whereNull('locations')
+                          ->orWhere('locations', '[]')
+                          ->orWhereJsonContains('locations', (string) $adminLocationId)
+                          ->orWhereJsonContains('locations', (int) $adminLocationId);
+                    });
+                }
+            }
+
+            $banners = $bannersQuery->get();
 
             $now = \Carbon\Carbon::now();
 
@@ -190,8 +209,11 @@ class BannerController extends Controller
     public function getLocations()
     {
         try {
-            $locations = \App\Models\Location::orderBy('name')
-                                           ->get(['id', 'name']);
+            $query = \App\Models\Location::orderBy('name');
+            if (!$this->canBypassLocation()) {
+                $query->where('id', optional(auth()->user())->location_id);
+            }
+            $locations = $query->get(['id', 'name']);
 
             return response()->json($locations);
 
@@ -209,6 +231,16 @@ class BannerController extends Controller
     {
         try {
             $query = \App\Models\User::where('role', 'customer');
+
+            if (!$this->canBypassLocation()) {
+                $adminLoc = optional(auth()->user())->location_id;
+                if ($adminLoc) {
+                    $cIds = \App\Models\Transaction::where('location_id', $adminLoc)->whereNotNull('user_id')->distinct()->pluck('user_id');
+                    $query->whereIn('id', $cIds);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            }
 
             // Jika ada filter room_type
             if ($request->filled('room_type')) {
@@ -271,7 +303,13 @@ class BannerController extends Controller
 
             $imagePath = null;
             if ($request->hasFile('image')) {
-                $imagePath = $request->file('image')->store('banners', 'public');
+                $imagePath = $this->storeOptimizedBannerImage($request->file('image'));
+            }
+
+            $locations = $request->locations;
+            if (!$this->canBypassLocation()) {
+                $adminLocationId = optional(auth()->user())->location_id;
+                $locations = $adminLocationId ? [(string) $adminLocationId] : [];
             }
 
             $banner = Promo::create([
@@ -284,11 +322,12 @@ class BannerController extends Controller
                 'start_date' => $request->start_date,
                 'end_date' => $request->end_date,
                 'priority' => $request->priority ?? 1,
-                'locations' => $request->locations,
+                'locations' => $locations,
                 
                 // New fields
                 'service_types' => $request->service_types ?? [],
                 'discount_type' => $request->discount_type,
+                'discount_sponsor' => $request->discount_sponsor ?? 'urban',
                 'discount_amount' => $request->discount_amount ?? 0,
                 'min_transaction' => $request->min_transaction ?? 0,
                 'usage_limit' => $request->usage_limit,
@@ -341,6 +380,14 @@ class BannerController extends Controller
      */
     public function show(Promo $banner)
     {
+        if (!$this->canBypassLocation()) {
+            $adminLocationId = optional(auth()->user())->location_id;
+            $promoLocations = $banner->locations ?? [];
+            if (!empty($promoLocations) && !in_array((string) $adminLocationId, array_map('strval', $promoLocations))) {
+                abort(403, 'Anda tidak memiliki akses ke promo lokasi lain.');
+            }
+        }
+
         return view('backend.admin.banners.show', compact('banner'));
     }
 
@@ -349,6 +396,10 @@ class BannerController extends Controller
      */
     public function edit(Promo $banner)
     {
+        if (! $this->canMutateBanner($banner)) {
+            abort(403, 'Anda tidak memiliki akses ke promo lokasi lain atau promo global.');
+        }
+
         $bannerType = PromoType::where('slug', 'banner')->first();
         $categories = PromoCategory::where('promo_type_id', $bannerType->id)
                                   ->where('is_active', true)
@@ -363,13 +414,26 @@ class BannerController extends Controller
     public function update(UpdateBannerRequest $request, Promo $banner)
     {
         try {
-            $imagePath = $banner->image_url;
+            if (! $this->canMutateBanner($banner)) {
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke promo lokasi lain atau promo global.'], 403);
+                }
+                return redirect()->back()->with('error', 'Anda tidak memiliki akses ke promo lokasi lain atau promo global.');
+            }
+
+            $imagePath = $banner->getRawOriginal('image_url');
             
             if ($request->hasFile('image')) {
-                if ($banner->image_url) {
-                    Storage::disk('public')->delete($banner->image_url);
+                if ($imagePath && ! str_starts_with($imagePath, 'http')) {
+                    Storage::disk('public')->delete(ltrim(str_replace('/storage/', '', $imagePath), '/'));
                 }
-                $imagePath = $request->file('image')->store('banners', 'public');
+                $imagePath = $this->storeOptimizedBannerImage($request->file('image'));
+            }
+
+            $locations = $request->locations;
+            if (!$this->canBypassLocation()) {
+                $adminLocationId = optional(auth()->user())->location_id;
+                $locations = $adminLocationId ? [(string) $adminLocationId] : [];
             }
 
             // Update semua field
@@ -381,13 +445,14 @@ class BannerController extends Controller
                 'start_date' => $request->start_date,
                 'end_date' => $request->end_date,
                 'priority' => $request->priority,
-                'locations' => $request->locations,
+                'locations' => $locations,
                 'image_url' => $imagePath,
                 'updated_by' => auth()->id(),
                 
                 // Field baru
                 'service_types' => $request->service_types ?? [],
                 'discount_type' => $request->discount_type,
+                'discount_sponsor' => $request->discount_sponsor ?? 'urban',
                 'discount_amount' => $request->discount_amount ?? 0,
                 'min_transaction' => $request->min_transaction ?? 0,
                 'usage_limit' => $request->usage_limit,
@@ -440,10 +505,25 @@ class BannerController extends Controller
                 }
             }
 
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Banner updated successfully!',
+                    'banner'  => $banner->fresh()->load('category', 'type'),
+                ]);
+            }
+
             return redirect()->route('admin.banners.index')
                         ->with('success', 'Banner updated successfully!');
 
         } catch (\Exception $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to update banner: ' . $e->getMessage()
+                ], 500);
+            }
+
             return redirect()->back()
                         ->with('error', 'Failed to update banner: ' . $e->getMessage())
                         ->withInput();
@@ -453,12 +533,23 @@ class BannerController extends Controller
     /**
      * Remove the specified banner
      */
-        public function destroy(Promo $banner)
+    public function destroy(Promo $banner)
     {
         try {
+            if (! $this->canMutateBanner($banner)) {
+                if (request()->ajax() || request()->wantsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Anda tidak memiliki akses untuk menghapus promo lokasi lain atau promo global.'
+                    ], 403);
+                }
+                return redirect()->back()->with('error', 'Anda tidak memiliki akses untuk menghapus promo lokasi lain atau promo global.');
+            }
+
             // Delete associated image
-            if ($banner->image_url) {
-                Storage::disk('public')->delete($banner->image_url);
+            $rawImagePath = $banner->getRawOriginal('image_url');
+            if ($rawImagePath && ! str_starts_with($rawImagePath, 'http')) {
+                Storage::disk('public')->delete(ltrim(str_replace('/storage/', '', $rawImagePath), '/'));
             }
 
             $banner->delete();
@@ -494,6 +585,13 @@ class BannerController extends Controller
     public function toggleStatus(Promo $banner)
     {
         try {
+            if (! $this->canMutateBanner($banner)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses untuk mengubah status promo lokasi lain atau promo global.'
+                ], 403);
+            }
+
             $banner->update([
                 'status' => $banner->status === 'active' ? 'inactive' : 'active',
                 'updated_by' => auth()->id(),
@@ -511,6 +609,80 @@ class BannerController extends Controller
                 'message' => 'Failed to update status: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Optimalkan & konversi gambar banner menjadi WebP (maks. lebar 1600px, quality 85).
+     * Fallback ke file asli untuk GIF atau bila ekstensi GD WebP tidak tersedia.
+     */
+    private function storeOptimizedBannerImage(UploadedFile $file): string
+    {
+        $ext = strtolower($file->getClientOriginalExtension());
+        if ($ext === 'gif' || ! function_exists('imagewebp') || ! function_exists('imagecreatefromstring')) {
+            return $file->store('banners', 'public');
+        }
+
+        $raw = @file_get_contents($file->getRealPath());
+        $source = $raw !== false ? @imagecreatefromstring($raw) : false;
+        if (! $source) {
+            return $file->store('banners', 'public');
+        }
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        if ($width <= 0 || $height <= 0) {
+            imagedestroy($source);
+            return $file->store('banners', 'public');
+        }
+
+        if (! imageistruecolor($source)) {
+            imagepalettetotruecolor($source);
+        }
+        imagealphablending($source, true);
+        imagesavealpha($source, true);
+
+        $canvas = $source;
+        $maxWidth = 1600;
+        if ($width > $maxWidth) {
+            $targetWidth = $maxWidth;
+            $targetHeight = max(1, (int) round($height * ($maxWidth / $width)));
+            $resized = imagecreatetruecolor($targetWidth, $targetHeight);
+            imagealphablending($resized, false);
+            imagesavealpha($resized, true);
+            $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+            imagefill($resized, 0, 0, $transparent);
+            imagecopyresampled($resized, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+            imagedestroy($source);
+            $canvas = $resized;
+        }
+
+        ob_start();
+        $ok = imagewebp($canvas, null, 85);
+        $webpBinary = ob_get_clean();
+        imagedestroy($canvas);
+
+        if (! $ok || $webpBinary === false || $webpBinary === '') {
+            return $file->store('banners', 'public');
+        }
+
+        $relativePath = 'banners/' . Str::random(40) . '.webp';
+        Storage::disk('public')->put($relativePath, $webpBinary);
+
+        return $relativePath;
+    }
+
+    private function canMutateBanner(Promo $banner): bool
+    {
+        if ($this->canBypassLocation()) {
+            return true;
+        }
+
+        $adminLocationId = optional(auth()->user())->location_id;
+        $promoLocations = $banner->locations ?? [];
+
+        return $adminLocationId !== null
+            && ! empty($promoLocations)
+            && in_array((string) $adminLocationId, array_map('strval', $promoLocations), true);
     }
 
     /**

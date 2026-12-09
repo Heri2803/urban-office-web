@@ -6,11 +6,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
-use App\Traits\HasLocationScope;
 
 class MonthlyTaxReport extends Model
 {
-    use HasFactory, HasLocationScope;
+    use HasFactory;
 
     protected $fillable = [
         'location_id', 'period', 'total_revenue', 'tax_amount', 'status', 

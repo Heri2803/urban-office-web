@@ -4,6 +4,7 @@
 namespace App\Http\Controllers\Backend\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Models\Transaction;
 use App\Models\Location;
 use Illuminate\Http\Request;
@@ -17,13 +18,25 @@ use Illuminate\Support\Facades\File;
 
 class BookingController extends Controller
 {
+    use ScopesByLocation;
+
+    /**
+     * Query Transaction yang otomatis di-scope ke lokasi admin yang login
+     * (user bypass ID 5 mendapat seluruh data). Lihat trait ScopesByLocation.
+     */
+    private function scopedTransaction()
+    {
+        return $this->applyLocationScope(Transaction::query());
+    }
+
     // Di BookingController nanti akan pakai:
     public function getAllBookings(Request $request): JsonResponse
     {
         try {
             // ✅ GUNAKAN RELASI YANG SUDAH ADA: lunches dengan lunchOption
-            $query = Transaction::with([
-                'location', 
+            // ✅ Scope otomatis ke lokasi admin yang login (kecuali user bypass)
+            $query = $this->scopedTransaction()->with([
+                'location',
                 'lunches.lunchOption' // ✅ Include lunch options
             ]);
             
@@ -108,12 +121,12 @@ class BookingController extends Controller
                 ];
             });
             
-            // Get summary stats
+            // Get summary stats — ✅ ikut ter-scope ke lokasi admin (kecuali user bypass)
             $summary = [
-                'settlement' => Transaction::where('status', 'settlement')->count(),
-                'pending' => Transaction::where('status', 'pending')->count(),
-                'expire' => Transaction::where('status', 'expire')->count(),
-                'total' => Transaction::count()
+                'settlement' => $this->scopedTransaction()->where('status', 'settlement')->count(),
+                'pending' => $this->scopedTransaction()->where('status', 'pending')->count(),
+                'expire' => $this->scopedTransaction()->where('status', 'expire')->count(),
+                'total' => $this->scopedTransaction()->count()
             ];
             
             return response()->json([
@@ -211,7 +224,7 @@ class BookingController extends Controller
      public function getFilterOptions(): JsonResponse
     {
         try {
-            $serviceTypes = Transaction::distinct()
+            $serviceTypes = $this->scopedTransaction()->distinct()
                 ->whereNotNull('room_type')
                 ->pluck('room_type')
                 ->filter()
@@ -243,8 +256,9 @@ class BookingController extends Controller
     public function exportPdf(Request $request)
     {
         try {
-            $query = Transaction::with(['location', 'lunches.lunchOption']);
-            
+            // ✅ Scope otomatis ke lokasi admin yang login (kecuali user bypass)
+            $query = $this->scopedTransaction()->with(['location', 'lunches.lunchOption']);
+
             // Apply filters
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
@@ -286,9 +300,9 @@ class BookingController extends Controller
             $bookings = $query->get();
 
             // Get logo
-            $logoPath = 'D:\\laragon\\www\\webappurban\\web-app-urbanoffice\\public\\assets\\urban office new logo.jpeg';
+            $logoPath = public_path('assets/urban office new logo.jpeg');
             if (!File::exists($logoPath)) {
-                $logoPath = public_path('assets/urban office new logo.jpeg');
+                $logoPath = base_path('public/assets/urban office new logo.jpeg');
             }
             $logoBase64 = null;
             if (File::exists($logoPath)) {
@@ -339,21 +353,32 @@ class BookingController extends Controller
 
             $today = now()->format('Y-m-d');
             $currentTime = now()->format('H:i:s');
-            
-            // Default location ID
-            $locationId = $request->input('location_id', 1);
-            \Log::info('Using location_id: ' . $locationId);
+
+            // ✅ Lokasi diambil dari admin yang login, BUKAN dari request.
+            // - Admin biasa  : hanya lokasi miliknya.
+            // - User bypass 5: $locationId = null → tampil semua lokasi.
+            //   (opsional tetap boleh drill-down via ?location_id=X)
+            if ($this->canBypassLocation()) {
+                // null = tampilkan semua lokasi; boleh drill-down opsional via ?location_id=X
+                $locationId = $request->filled('location_id')
+                    ? (int) $request->input('location_id')
+                    : null;
+            } else {
+                // Admin biasa: kunci ke lokasinya. Tanpa lokasi → -1 (fail-closed, tak ada data).
+                $locationId = optional(auth()->user())->location_id ?? -1;
+            }
+            \Log::info('Using location_id: ' . ($locationId ?? 'ALL (bypass)'));
 
             // 1. Total Booking Hari Ini
             $totalBookingToday = Transaction::whereDate('booking_date', $today)
-                ->where('location_id', $locationId)
+                ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId))
                 ->count();
             \Log::info('Total booking today: ' . $totalBookingToday);
 
             // 2. Revenue Hari Ini (legacy — selalu hari ini, tidak dipengaruhi filter)
             $revenueToday = Transaction::whereDate('booking_date', $today)
                 ->where('status', 'settlement')
-                ->where('location_id', $locationId)
+                ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId))
                 ->sum('gross_amount');
             \Log::info('Revenue today: ' . $revenueToday);
 
@@ -364,7 +389,7 @@ class BookingController extends Controller
             $revenueValue  = $request->input('revenue_value', '');
 
             $revenueQuery = Transaction::where('status', 'settlement')
-                ->where('location_id', $locationId);
+                ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId));
 
             switch ($revenueFilter) {
                 case 'date':
@@ -404,7 +429,8 @@ class BookingController extends Controller
             // =========================================================
             // 2c. Total Booking sesuai periode filter (semua status)
             // =========================================================
-            $bookingQuery = Transaction::where('location_id', $locationId);
+            $bookingQuery = Transaction::query()
+                ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId));
 
             switch ($revenueFilter) {
                 case 'date':
@@ -428,7 +454,7 @@ class BookingController extends Controller
             // 3. Pending Konfirmasi
             $pendingConfirmation = Transaction::whereDate('booking_date', $today)
                 ->where('status', 'pending')
-                ->where('location_id', $locationId)
+                ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId))
                 ->count();
             \Log::info('Pending confirmation: ' . $pendingConfirmation);
 
@@ -436,7 +462,8 @@ class BookingController extends Controller
             try {
                 if (class_exists('App\Models\Room')) {
                     // ✅ Hanya hitung rooms yang statusnya 'available' (sesuai data Anda)
-                    $totalRooms = \App\Models\Room::where('location_id', $locationId)
+                    $totalRooms = \App\Models\Room::query()
+                        ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId))
                         ->where('status', 'available') // ✅ Sesuai kolom status di database
                         ->count();
                     \Log::info('Total available rooms: ' . $totalRooms);
@@ -453,7 +480,7 @@ class BookingController extends Controller
             // 5. Rooms Occupied - booking yang sedang berlangsung sekarang
             $occupiedRooms = Transaction::whereDate('booking_date', $today)
                 ->where('status', 'settlement')
-                ->where('location_id', $locationId)
+                ->when($locationId !== null, fn($q) => $q->where('location_id', $locationId))
                 ->whereTime('start_time', '<=', $currentTime)
                 ->where(function($query) use ($currentTime) {
                     $query->whereRaw("DATE_ADD(start_time, INTERVAL jam HOUR) > ?", [$currentTime])
@@ -506,7 +533,7 @@ class BookingController extends Controller
                     'roomsOccupied'       => 0,
                     'totalRooms'          => 12,
                     'occupancyRate'       => 0,
-                    'locationId'          => $request->input('location_id', 1),
+                    'locationId'          => $this->canBypassLocation() ? null : optional(auth()->user())->location_id,
                 ],
                 'message' => 'Using fallback data',
             ]);
@@ -578,11 +605,11 @@ class BookingController extends Controller
             
             try {
                 if ($metric === 'revenue') {
-                    $value = Transaction::whereDate('booking_date', $dateStr)
+                    $value = $this->scopedTransaction()->whereDate('booking_date', $dateStr)
                                 ->where('status', 'settlement')
                                 ->sum('gross_amount');
                 } else {
-                    $value = Transaction::whereDate('booking_date', $dateStr)->count();
+                    $value = $this->scopedTransaction()->whereDate('booking_date', $dateStr)->count();
                 }
                 
                 $data[] = (int)($value ?? 0);
@@ -608,12 +635,12 @@ class BookingController extends Controller
             
             try {
                 if ($metric === 'revenue') {
-                    $value = Transaction::where('status', 'settlement')
+                    $value = $this->scopedTransaction()->where('status', 'settlement')
                                 ->whereYear('booking_date', $date->year)
                                 ->whereMonth('booking_date', $date->month)
                                 ->sum('gross_amount');
                 } else {
-                    $value = Transaction::whereYear('booking_date', $date->year)
+                    $value = $this->scopedTransaction()->whereYear('booking_date', $date->year)
                                 ->whereMonth('booking_date', $date->month)
                                 ->count();
                 }
@@ -641,11 +668,11 @@ class BookingController extends Controller
             
             try {
                 if ($metric === 'revenue') {
-                    $value = Transaction::where('status', 'settlement')
+                    $value = $this->scopedTransaction()->where('status', 'settlement')
                                 ->whereYear('booking_date', $year)
                                 ->sum('gross_amount');
                 } else {
-                    $value = Transaction::whereYear('booking_date', $year)->count();
+                    $value = $this->scopedTransaction()->whereYear('booking_date', $year)->count();
                 }
                 
                 $data[] = (int)($value ?? 0);

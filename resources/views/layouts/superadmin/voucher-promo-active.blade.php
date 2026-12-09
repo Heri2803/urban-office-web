@@ -136,6 +136,7 @@
                     <option value="Private Office">Private Office</option>
                     <option value="Coworking Space">Coworking Space</option>
                     <option value="Event Space">Event Space</option>
+                    <option value="Legalitas Notaris">Legalitas Notaris</option>
                 </select>
             </div>
             <div>

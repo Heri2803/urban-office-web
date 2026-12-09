@@ -14,6 +14,24 @@ use Carbon\Carbon;
 class BonusController extends Controller
 {
     /**
+     * GET /api/customer/bonus/eligible/meeting
+     * Bonus monthly yang eligible untuk voucher meeting (diurut diskon terbesar).
+     */
+    public function eligibleForMeeting(Request $request)
+    {
+        $duration = (int) $request->get('duration', 0);
+        $eligible = app(\App\Services\BonusClaimService::class)
+            ->eligibleMeetingBonuses(Auth::id());
+
+        return response()->json([
+            'success'       => true,
+            'data'          => $eligible,
+            'best_bonus_id' => $eligible->first()['bonus_id'] ?? null,
+            'duration'      => $duration,
+        ]);
+    }
+
+    /**
      * GET /api/customer/bonuses
      * Lihat semua bonus aktif customer
      */
@@ -54,11 +72,32 @@ class BonusController extends Controller
                 }
             }
             
+            // Perusahaan & paket dari transaksi asal (untuk kartu "Bonus aktif").
+            $company = optional($bonus->transaction)->company_name;
+            $package = ($bonus->transaction && $bonus->transaction->service_category_id)
+                ? ($bonus->transaction->serviceCategory->name ?? null)
+                : null;
+
+            // Sisa jam relevan: monthly = sisa bulan ini; one_time = sisa total.
+            $usedThisMonthBonus = BonusClaim::where('user_bonus_id', $bonus->id)
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereYear('claim_date', now()->year)
+                ->whereMonth('claim_date', now()->month)
+                ->sum('hours_used');
+            $remainingThisMonth = $bonus->bonus_type === 'monthly'
+                ? max(0, ($bonus->monthly_quota_hours ?: 0) - $usedThisMonthBonus)
+                : ($bonus->bonus_hours_total - $bonus->bonus_hours_used);
+
             return [
                 'id' => $bonus->id,
+                'bonus_type' => $bonus->bonus_type,
+                'monthly_quota_hours' => $bonus->monthly_quota_hours,
                 'bonus_hours_total' => $bonus->bonus_hours_total,
                 'bonus_hours_used' => $bonus->bonus_hours_used,
                 'remaining_hours' => $bonus->bonus_hours_total - $bonus->bonus_hours_used,
+                'remaining_this_month' => (int) $remainingThisMonth,
+                'company_name' => $company ?: '-',
+                'package' => $package ?: '-',
                 'valid_until' => $bonus->valid_until->format('d M Y'),
                 'status' => $bonus->status,
                 'notes' => $bonus->notes,
@@ -66,11 +105,6 @@ class BonusController extends Controller
                 'last_claim_month' => $bonus->last_claim_month,
                 'last_claim_year' => $bonus->last_claim_year,
                 'months_activated' => $bonus->months_activated ?? 0,
-                // Optional: tambahkan data mentah untuk debugging
-                '_debug' => [
-                    'room_type' => $roomType ?? null,
-                    'service_category' => $serviceCategoryName ?? null
-                ]
             ];
         });
 
@@ -90,6 +124,11 @@ class BonusController extends Controller
         $totalHours = $bonuses->sum('bonus_hours_total');
         $totalUsedHours = $bonuses->sum('bonus_hours_used');
 
+        // Kuota bulan ini = total kuota per-bulan dari semua bonus monthly aktif.
+        $monthlyQuota = $bonuses
+            ->where('bonus_type', 'monthly')
+            ->sum('monthly_quota_hours');
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -102,8 +141,8 @@ class BonusController extends Controller
                     'year' => $currentYear,
                     'month_name' => $now->format('F Y'),
                     'used' => $usedThisMonth,
-                    'remaining' => 4 - $usedThisMonth,
-                    'quota' => 4
+                    'remaining' => max(0, $monthlyQuota - $usedThisMonth),
+                    'quota' => $monthlyQuota
                 ]
             ]
         ]);
@@ -256,16 +295,45 @@ class BonusController extends Controller
      */
     public function usageHistory()
     {
-        $claims = BonusClaim::with(['userBonus', 'meetingTransaction.room'])
+        $claims = BonusClaim::with(['meetingTransaction' => function ($q) {
+                $q->withoutGlobalScope(\App\Models\Scopes\LocationScope::class)
+                  ->with(['room', 'location']);
+            }])
+            ->where('status', 'confirmed')
             ->whereHas('userBonus', function ($query) {
                 $query->where('user_id', Auth::id());
             })
-            ->orderBy('created_at', 'desc')
-            ->paginate(15);
+            ->orderByDesc('claim_date')
+            ->orderByDesc('id')
+            ->paginate(6)
+            ->through(function ($claim) {
+                $t         = $claim->meetingTransaction;
+                $totalJam  = (int) optional($t)->jam;
+                $hoursUsed = (int) $claim->hours_used;
+                // Penuh bila tak ada yang dibayar, atau bonus menutupi seluruh durasi.
+                $isFull = $t && ((int) $t->gross_amount === 0 || ($totalJam > 0 && $hoursUsed >= $totalJam));
+
+                return [
+                    'id'            => $claim->id,
+                    'date'          => optional($claim->claim_date)->format('d M Y'),
+                    'room_name'     => optional(optional($t)->room)->room_number
+                                        ?? optional(optional($t)->room)->name ?? '-',
+                    'location_name' => optional(optional($t)->location)->name ?? '-',
+                    'hours_used'    => $hoursUsed,
+                    'total_jam'     => $totalJam,
+                    'is_full'       => (bool) $isFull,
+                ];
+            });
 
         return response()->json([
             'success' => true,
-            'data' => $claims
+            'data'    => $claims->items(),
+            'meta'    => [
+                'current_page' => $claims->currentPage(),
+                'last_page'    => $claims->lastPage(),
+                'per_page'     => $claims->perPage(),
+                'total'        => $claims->total(),
+            ],
         ]);
     }
 
@@ -337,11 +405,16 @@ class BonusController extends Controller
                 $bonusDetails = [];
                 
                 foreach ($bonuses as $bonus) {
+                    // Overview bulanan hanya relevan untuk bonus monthly.
+                    if ($bonus->bonus_type !== 'monthly') {
+                        continue;
+                    }
+
                     // Cek apakah bonus masih berlaku di bulan ini
                     $bonusValidUntil = Carbon::parse($bonus->valid_until);
                     if ($bonusValidUntil >= $targetDate->endOfMonth()) {
-                        // Set quota per bulan (4 jam)
-                        $monthlyQuota = 4;
+                        // Kuota per bulan diambil dari snapshot bonus.
+                        $monthlyQuota = $bonus->monthly_quota_hours ?: 4;
                         
                         // Hitung jam yang sudah dipakai di bulan ini
                         $usedInMonth = BonusClaim::where('user_bonus_id', $bonus->id)

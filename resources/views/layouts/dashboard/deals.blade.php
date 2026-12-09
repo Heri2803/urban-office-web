@@ -57,13 +57,13 @@
                          :class="{'opacity-100 translate-y-0': isLoaded, 'grayscale opacity-60 hover:!translate-y-0 hover:shadow-lg': isLoaded && !promo.can_claim && promo.promo_type_id != 1}"
                          :style="`transition-delay: ${index * 150 + 200}ms`">
 
-                        {{-- Card Header / Image --}}
-                        <div class="h-24 sm:h-48 relative overflow-hidden bg-gradient-to-br from-blue-100 to-indigo-50 flex-shrink-0">
+                        {{-- Card Header / Image (Rasio 16:9 presisi agar tidak kepotong) --}}
+                        <div class="relative w-full overflow-hidden bg-gradient-to-br from-blue-100 to-indigo-50 flex-shrink-0" style="padding-bottom: 56.25%;">
                             <template x-if="promo.image_url">
-                                <img :src="promo.image_url" alt="" class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700">
+                                <img :src="promo.image_url" alt="" class="absolute inset-0 w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700">
                             </template>
                             <template x-if="!promo.image_url">
-                                <div class="w-full h-full flex items-center justify-center text-blue-300">
+                                <div class="absolute inset-0 w-full h-full flex items-center justify-center text-blue-300">
                                     <svg class="w-10 h-10 sm:w-24 sm:h-24" fill="currentColor" viewBox="0 0 20 20"><path d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z"></path></svg>
                                 </div>
                             </template>
@@ -194,7 +194,7 @@
 
             claimPromo(promoId) {
                 @guest
-                    window.location.href = "{{ route('login') }}";
+                    window.dispatchEvent(new CustomEvent('open-google-modal'));
                     return;
                 @endguest
 

@@ -113,14 +113,18 @@ class DocumentController extends Controller
                 'file_path' => $path,
                 'file_size' => $file->getSize(),
                 'mime_type' => $file->getMimeType(),
+                'notes' => $validated['notes'] ?? null,
                 'status' => 'pending'
             ]);
 
-            // Log success
+            // 🔧 Generate URL yang benar untuk response
+            $fileUrl = asset(Storage::disk('public')->url($document->file_path));
+
             Log::info('Document uploaded successfully', [
                 'document_id' => $document->id,
                 'transaction_id' => $transaction->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'file_url' => $fileUrl
             ]);
 
             return response()->json([
@@ -131,7 +135,7 @@ class DocumentController extends Controller
                     'type' => $document->document_type,
                     'type_label' => $document->type_label,
                     'filename' => $document->original_filename,
-                    'file_url' => $document->file_url,
+                    'file_url' => $fileUrl, // ✅ URL lengkap
                     'file_size' => $document->file_size,
                     'formatted_size' => $document->formatted_size,
                     'status' => $document->status,
@@ -140,13 +144,6 @@ class DocumentController extends Controller
                 ]
             ], 201);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors()
-            ], 422);
-            
         } catch (\Exception $e) {
             Log::error('Document upload failed: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
@@ -209,8 +206,7 @@ class DocumentController extends Controller
     public function update(DocumentUpdateRequest $request, Document $document)
     {
         try {
-            // 🔍 DEBUG: Lihat semua data yang masuk
-            \Log::info('UPDATE REQUEST DATA:', [
+            Log::info('UPDATE REQUEST DATA:', [
                 'all' => $request->all(),
                 'has_document_type' => $request->has('document_type'),
                 'document_type' => $request->input('document_type'),
@@ -225,14 +221,14 @@ class DocumentController extends Controller
 
             // Update document type if provided
             if ($request->has('document_type')) {
-                \Log::info('Updating document_type to: ' . $request->document_type);
+                Log::info('Updating document_type to: ' . $request->document_type);
                 $document->document_type = $request->document_type;
                 $updatedData[] = 'document_type';
             }
 
             // Update file if provided
             if ($request->hasFile('document')) {
-                \Log::info('Updating file: ' . $request->file('document')->getClientOriginalName());
+                Log::info('Updating file: ' . $request->file('document')->getClientOriginalName());
                 
                 // Delete old file
                 if (Storage::disk('public')->exists($document->file_path)) {
@@ -261,18 +257,20 @@ class DocumentController extends Controller
             }
 
             // Update notes if provided
-            if ($request->has('notes')) {
-                \Log::info('Updating notes to: ' . $request->notes);
-                $document->notes = $request->notes;
+            if ($request->has('notes') && $request->notes !== null) {
+                $document->notes = $request->filled('notes') ? $request->notes : null;
                 $updatedData[] = 'notes';
             }
 
-            \Log::info('Updated fields: ', $updatedData);
+            Log::info('Updated fields: ', $updatedData);
 
             // Save changes
             if (!empty($updatedData)) {
                 $document->save();
                 
+                // 🔧 Generate URL yang benar
+                $fileUrl = $document->file_path ? asset(Storage::disk('public')->url($document->file_path)) : null;
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Dokumen berhasil diupdate',
@@ -282,7 +280,7 @@ class DocumentController extends Controller
                         'type' => $document->document_type,
                         'type_label' => $document->type_label,
                         'filename' => $document->original_filename,
-                        'file_url' => $document->file_url,
+                        'file_url' => $fileUrl, // ✅ URL lengkap
                         'status' => $document->status,
                         'notes' => $document->notes
                     ]
@@ -295,7 +293,7 @@ class DocumentController extends Controller
             ], 400);
 
         } catch (\Exception $e) {
-            \Log::error('Document update failed: ' . $e->getMessage());
+            Log::error('Document update failed: ' . $e->getMessage());
             
             return response()->json([
                 'success' => false,
@@ -427,7 +425,7 @@ class DocumentController extends Controller
     /**
      * Check document status for a transaction
      */
-    public function status(Transaction $transaction)
+        public function status(Transaction $transaction)
     {
         try {
             if ($transaction->user_id !== auth()->id()) {
@@ -443,39 +441,85 @@ class DocumentController extends Controller
             $status = [];
             foreach ($requiredTypes as $type) {
                 $doc = $documents->get($type);
+
                 $status[$type] = [
-                    'exists' => !is_null($doc),
-                    'status' => $doc?->status ?? 'missing',
-                    'status_label' => $doc?->status_label ?? 'Belum Diupload',
-                    'filename' => $doc?->original_filename,
-                    'file_url' => $doc ? Storage::disk('public')->url($doc->file_path) : null,
-                    'uploaded_at' => $doc?->created_at?->toDateTimeString()
+                    'exists'         => !is_null($doc),
+                    'id'             => $doc?->id,
+                    'status'         => $doc?->status ?? 'missing',
+                    'status_label'   => $doc?->status_label ?? 'Belum Diupload',
+                    'filename'       => $doc?->original_filename,
+                    'file_url'       => $doc?->file_url, // ✅ pakai accessor
+                    'notes'          => $doc?->notes,
+                    'uploaded_at'    => $doc?->created_at?->toDateTimeString(),
+                    'file_size'      => $doc?->file_size,
+                    'formatted_size' => $doc?->formatted_size,
+                    'mime_type'      => $doc?->mime_type
                 ];
             }
 
-            $allUploaded = collect($status)->every(fn($item) => $item['exists']);
-            $allVerified = collect($status)->every(fn($item) => $item['status'] === 'verified');
+            Log::debug('Document status checked', [
+                'transaction_id' => $transaction->id,
+                'user_id'        => auth()->id(),
+                'uploaded_count' => collect($status)->filter(fn($i) => $i['exists'])->count(),
+            ]);
 
             return response()->json([
-                'success' => true,
+                'success'        => true,
                 'transaction_id' => $transaction->id,
-                'documents' => $status,
-                'summary' => [
+                'documents'      => $status,
+                'summary'        => [
                     'total_required' => count($requiredTypes),
-                    'uploaded' => collect($status)->filter(fn($item) => $item['exists'])->count(),
-                    'verified' => collect($status)->filter(fn($item) => $item['status'] === 'verified')->count(),
-                    'all_uploaded' => $allUploaded,
-                    'all_verified' => $allVerified
+                    'uploaded'       => collect($status)->filter(fn($i) => $i['exists'])->count(),
+                    'verified'       => collect($status)->filter(fn($i) => $i['status'] === 'verified')->count(),
+                    'all_uploaded'   => collect($status)->every(fn($i) => $i['exists']),
+                    'all_verified'   => collect($status)->every(fn($i) => $i['status'] === 'verified')
                 ]
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error checking document status: ' . $e->getMessage());
+            Log::error('Error checking document status', [
+                'transaction_id' => $transaction->id ?? null,
+                'user_id'        => auth()->id(),
+                'error'          => $e->getMessage(),
+                'file'           => $e->getFile(),
+                'line'           => $e->getLine(),
+            ]);
             
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal cek status dokumen: ' . $e->getMessage()
             ], 500);
+        }
+    }
+
+        public function serveFile(string $transaction, string $filename)
+    {
+        try {
+            $filePath = "documents/{$transaction}/{$filename}";
+
+            // Cek file ada
+            if (!Storage::disk('public')->exists($filePath)) {
+                abort(404, 'File tidak ditemukan');
+            }
+
+            // Security: pastikan file milik user yang login
+            $transactionId = str_replace('transaction_', '', $transaction);
+            $userTransaction = Transaction::where('id', $transactionId)
+                ->where('user_id', auth()->id())
+                ->first();
+
+            if (!$userTransaction) {
+                abort(403, 'Unauthorized');
+            }
+
+            return Storage::disk('public')->response($filePath);
+
+        } catch (\Exception $e) {
+            Log::error('Failed to serve document file', [
+                'path'  => $filePath ?? null,
+                'error' => $e->getMessage()
+            ]);
+            abort(404);
         }
     }
 }

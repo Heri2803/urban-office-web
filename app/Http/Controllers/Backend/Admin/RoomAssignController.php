@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Backend\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Models\Transaction;
 use App\Models\Room;
 use App\Models\ServiceCategory;
@@ -10,6 +11,8 @@ use Carbon\Carbon;
 
 class RoomAssignController extends Controller
 {
+    use ScopesByLocation;
+
     public function index()
     {
         // ✅ AMBIL SEMUA SERVICE CATEGORIES TANPA FILTER STATUS
@@ -20,36 +23,43 @@ class RoomAssignController extends Controller
     public function getRoomsWithStatus(Request $request)
     {
         try {
-            $targetDate = $request->input('target_date');
-            $targetTime = $request->input('target_time');
-            
-            $targetNow = Carbon::now();
-            if ($targetDate) {
-                if ($targetTime) {
-                    $targetNow = Carbon::parse($targetDate . ' ' . $targetTime);
-                } else {
-                    $targetNow = Carbon::parse($targetDate)->startOfDay();
-                }
-            }
+            \Log::info('Fetching rooms with status...');
 
-            $rooms = Room::with(['transactions' => function($query) use ($targetNow, $targetDate) {
-                $query->where('status', 'settlement');
-                
-                if ($targetDate) {
-                    $query->whereDate('booking_date', '>=', $targetNow->copy()->subDays(14)->toDateString());
-                } else {
-                    $query->where(function($q) {
+            $roomQuery = Room::with(['transactions' => function($query) {
+                $query->where('status', 'settlement')
+                    ->where(function($q) {
                         $now = Carbon::now();
-                        $q->whereDate('booking_date', '>=', $now->copy()->subDays(2)->toDateString());
-                    });
-                }
-                
-                $query->orderBy('booking_date', 'asc')
-                      ->orderBy('start_time', 'asc');
-            }, 'roomType', 'location'])->get();
+                        // Query yang lebih akurat untuk booking aktif
+                        $q->where(function($subQ) use ($now) {
+                            // Booking di masa depan atau sedang berlangsung
+                            $subQ->whereDate('booking_date', '>=', $now->toDateString())
+                                ->where(function($dateQ) use ($now) {
+                                    $dateQ->whereDate('booking_date', '>', $now->toDateString())
+                                        ->orWhere(function($timeQ) use ($now) {
+                                            // Untuk hari ini, check end time
+                                            $timeQ->whereDate('booking_date', $now->toDateString())
+                                                ->whereRaw("TIMESTAMP(booking_date, start_time) + INTERVAL
+                                                    (COALESCE(jam, 0) * 60 +
+                                                     COALESCE(hari, 0) * 24 * 60 +
+                                                     COALESCE(minggu, 0) * 7 * 24 * 60 +
+                                                     COALESCE(bulan, 0) * 30 * 24 * 60 +
+                                                     COALESCE(tahun, 0) * 365 * 24 * 60) MINUTE > ?",
+                                                    [$now->toDateTimeString()]);
+                                        });
+                                });
+                        });
+                    })
+                    ->orderBy('booking_date', 'asc')
+                    ->orderBy('start_time', 'asc');
+            }, 'roomType', 'location']);
 
-            $formattedRooms = $rooms->map(function($room) use ($targetNow) {
-                return $this->formatRoomData($room, $targetNow);
+            // ✅ Scope room ke lokasi admin yang login (bypass ID 5 / finance = semua)
+            $this->applyLocationScope($roomQuery);
+
+            $rooms = $roomQuery->get();
+
+            $formattedRooms = $rooms->map(function($room) {
+                return $this->formatRoomData($room);
             });
 
             $uniqueRoomTypes = $rooms->pluck('roomType')
@@ -58,11 +68,11 @@ class RoomAssignController extends Controller
                 ->values();
 
             $formattedTabs = [];
-            
+
             $meetingRooms = $formattedRooms->filter(function($room) {
                 return $room['room_type_id'] === null;
             });
-            
+
             if ($meetingRooms->count() > 0) {
                 $formattedTabs[] = [
                     'id' => 'meeting-room',
@@ -103,44 +113,55 @@ class RoomAssignController extends Controller
         }
     }
 
-    
+
     private function formatRoomDataForRealTime($room, $lightMode = false)
     {
         $activeTransaction = $room->transactions->first();
-        
+
         $roomData = [
             'id' => $room->id,
             'number' => $room->room_number,
             'room_type_id' => $room->room_type_id,
             'room_type' => $room->roomType ? $room->roomType->name : 'Private Office',
-            'status' => $room->status, // Base status from DB
+            'status' => $room->status,
+            'remainingTime' => null,
+            'remainingMinutes' => null,
+            'booking' => null,
             'location' => $room->location ? $room->location->name : 'Unknown',
             'capacity' => $room->capacity,
-            'service_id' => $room->room_type_id === null 
-                ? 'meeting-room' 
+            'service_id' => $room->room_type_id === null
+                ? 'meeting-room'
                 : 'room-type-' . $room->room_type_id
         ];
 
-        // ✅ Untuk light mode: hanya kirim data booking, frontend handle status
+        // Jika ada maintenance, skip booking calculation
+        if ($room->status == 'maintenance') {
+            return $roomData;
+        }
+
+        // ✅ Jika ada transaction, hitung status real-time
         if ($activeTransaction) {
-            $roomData['booking'] = [
-                'orderId' => $activeTransaction->order_id,
-                'customerName' => $activeTransaction->nama_lengkap,
-                'email' => $activeTransaction->email,
-                'phone' => $activeTransaction->phone,
-                'startDateTime' => Carbon::parse($activeTransaction->booking_date . ' ' . $activeTransaction->start_time)->toIso8601String(),
-                'endDateTime' => $this->calculateBookingEndTime($activeTransaction)->toIso8601String(),
-                'durationText' => $this->formatDuration($activeTransaction),
-                'bookingDate' => $activeTransaction->booking_date,
-                'startTime' => $activeTransaction->start_time
-            ];
-            
-            // ❌ HAPUS calculated status untuk light mode - frontend akan handle
-            if (!$lightMode) {
-                // Untuk kompatibilitas, berikan initial calculation
-                $calculatedStatus = $this->calculateStatus($activeTransaction);
-                $roomData['status'] = $calculatedStatus;
-                
+            // DEBUG: Log data transaction
+            \Log::debug('Transaction data for room ' . $room->room_number, [
+                'booking_date' => $activeTransaction->booking_date,
+                'start_time' => $activeTransaction->start_time,
+                'duration' => [
+                    'jam' => $activeTransaction->jam,
+                    'hari' => $activeTransaction->hari,
+                    'minggu' => $activeTransaction->minggu,
+                ]
+            ]);
+
+            $calculatedStatus = $this->calculateStatus($activeTransaction);
+
+            // ✅ Override status dengan calculated status
+            $roomData['status'] = $calculatedStatus;
+
+            // ✅ Hanya kirim booking data jika booked atau occupied
+            if (in_array($calculatedStatus, ['booked', 'occupied'])) {
+                $roomData['booking'] = $this->formatBookingData($activeTransaction);
+
+                // ✅ Hitung remaining time
                 $remainingData = $this->calculateRemainingTime($activeTransaction);
                 $roomData['remainingTime'] = $remainingData['formatted'];
                 $roomData['remainingMinutes'] = $remainingData['minutes'];
@@ -162,28 +183,10 @@ class RoomAssignController extends Controller
         return $icons[$roomTypeName] ?? '🏢';
     }
 
-    private function formatRoomData($room, $targetNow = null)
+    private function formatRoomData($room)
     {
-        $targetNow = $targetNow ?? Carbon::now();
-        
-        // Find a transaction that is either currently occupied OR booked for later TODAY
-        $activeTransaction = $room->transactions->first(function($transaction) use ($targetNow) {
-            $startDateTime = Carbon::parse($transaction->booking_date_only . ' ' . $transaction->start_time);
-            $endDateTime = $this->calculateBookingEndTime($transaction);
-            
-            // 1. Transaction is currently occupied
-            if ($targetNow->between($startDateTime, $endDateTime)) {
-                return true;
-            }
-            
-            // 2. Transaction is booked for the same day and hasn't started yet
-            if ($targetNow->isSameDay($startDateTime) && $targetNow->lt($startDateTime)) {
-                return true;
-            }
-            
-            return false;
-        });
-        
+        $activeTransaction = $room->transactions->first();
+
         $roomData = [
             'id' => $room->id,
             'number' => $room->room_number,
@@ -195,8 +198,8 @@ class RoomAssignController extends Controller
             'booking' => null,
             'location' => $room->location ? $room->location->name : 'Unknown',
             'capacity' => $room->capacity,
-            'service_id' => $room->room_type_id === null 
-                ? 'meeting-room' 
+            'service_id' => $room->room_type_id === null
+                ? 'meeting-room'
                 : 'room-type-' . $room->room_type_id
         ];
 
@@ -207,17 +210,17 @@ class RoomAssignController extends Controller
 
         // ✅ Jika ada transaction, hitung status real-time
         if ($activeTransaction) {
-            $calculatedStatus = $this->calculateStatus($activeTransaction, $targetNow);
-            
+            $calculatedStatus = $this->calculateStatus($activeTransaction);
+
             // ✅ Override status dengan calculated status
             $roomData['status'] = $calculatedStatus;
-            
+
             // ✅ Hanya kirim booking data jika booked atau occupied
             if (in_array($calculatedStatus, ['booked', 'occupied'])) {
                 $roomData['booking'] = $this->formatBookingData($activeTransaction);
-                
+
                 // ✅ Hitung remaining time
-                $remainingData = $this->calculateRemainingTime($activeTransaction, $targetNow);
+                $remainingData = $this->calculateRemainingTime($activeTransaction);
                 $roomData['remainingTime'] = $remainingData['formatted'];
                 $roomData['remainingMinutes'] = $remainingData['minutes'];
             }
@@ -226,20 +229,25 @@ class RoomAssignController extends Controller
         return $roomData;
     }
 
-        private function formatBookingData($transaction)
+            private function formatBookingData($transaction)
     {
-        $startDateTime = $startDateTime = Carbon::parse($transaction->booking_date_only . ' ' . $transaction->start_time);;
+        // ✅ FIX: Extract hanya date part dari booking_date
+        $bookingDate = Carbon::parse($transaction->booking_date)->toDateString(); // "2026-02-12"
+
+        // Gabungkan dengan start_time
+        $startDateTime = Carbon::parse($bookingDate . ' ' . $transaction->start_time);
         $endDateTime = $this->calculateBookingEndTime($transaction);
-        
+
         return [
             'orderId' => $transaction->order_id,
             'customerName' => $transaction->nama_lengkap,
             'email' => $transaction->email,
             'phone' => $transaction->phone,
-            'bookingDate' => $transaction->booking_date,
+            'bookingDate' => $startDateTime->toIso8601String(),
+            'bookingDateDisplay' => $startDateTime->format('d M Y'),
             'startTime' => $transaction->start_time,
-            'startDateTime' => $startDateTime->toIso8601String(), // ✅ BARU
-            'endDateTime' => $endDateTime->toIso8601String(), // ✅ BARU
+            'startDateTime' => $startDateTime->toIso8601String(),
+            'endDateTime' => $endDateTime->toIso8601String(),
             'duration' => [
                 'jam' => $transaction->jam ?? 0,
                 'hari' => $transaction->hari ?? 0,
@@ -247,18 +255,30 @@ class RoomAssignController extends Controller
                 'bulan' => $transaction->bulan ?? 0,
                 'tahun' => $transaction->tahun ?? 0
             ],
-            'durationText' => $this->formatDuration($transaction), // ✅ BARU
+            'durationText' => $this->formatDuration($transaction),
             'jumlahOrang' => $transaction->jumlah_orang,
             'paket' => $transaction->paket,
             'totalAmount' => $transaction->gross_amount + $transaction->lunch_total
         ];
     }
-
-    private function calculateStatus($transaction, $targetNow = null)
+        private function calculateStatus($transaction)
     {
-        $now = $targetNow ?? Carbon::now();
-        $startDateTime = Carbon::parse($transaction->booking_date_only . ' ' . $transaction->start_time);
+        $now = Carbon::now();
+
+        // ✅ FIX: Parse dengan benar
+        $startDateTime = Carbon::parse($transaction->booking_date);
+        [$hours, $minutes, $seconds] = explode(':', $transaction->start_time);
+        $startDateTime->setTime($hours, $minutes, $seconds);
+
         $endDateTime = $this->calculateBookingEndTime($transaction);
+
+        \Log::debug('Status calculation:', [
+            'now' => $now->toDateTimeString(),
+            'start' => $startDateTime->toDateTimeString(),
+            'end' => $endDateTime->toDateTimeString(),
+            'booking_date' => $transaction->booking_date,
+            'start_time' => $transaction->start_time
+        ]);
 
         if ($now->lt($startDateTime)) {
             return 'booked';
@@ -269,90 +289,117 @@ class RoomAssignController extends Controller
         }
     }
 
-    private function calculateBookingEndTime($transaction)
+        private function calculateBookingEndTime($transaction)
     {
-        $startDateTime = Carbon::parse($transaction->booking_date_only . ' ' . $transaction->start_time);
-        
+        // ✅ FIX: Parse dengan benar
+        $startDateTime = Carbon::parse($transaction->booking_date);
+        [$hours, $minutes, $seconds] = explode(':', $transaction->start_time);
+        $startDateTime->setTime($hours, $minutes, $seconds);
+
         // Hitung total menit dari semua durasi
-        $totalMinutes = 
+        $totalMinutes =
             ($transaction->jam ?? 0) * 60 +
             ($transaction->hari ?? 0) * 24 * 60 +
             ($transaction->minggu ?? 0) * 7 * 24 * 60 +
             ($transaction->bulan ?? 0) * 30 * 24 * 60 +
             ($transaction->tahun ?? 0) * 365 * 24 * 60;
 
-        return $startDateTime->copy()->addMinutes($totalMinutes);
+        $endDateTime = $startDateTime->copy()->addMinutes($totalMinutes);
+
+        \Log::debug('End time calculation:', [
+            'start' => $startDateTime->toDateTimeString(),
+            'total_minutes' => $totalMinutes,
+            'end' => $endDateTime->toDateTimeString()
+        ]);
+
+        return $endDateTime;
     }
 
-    private function calculateRemainingTime($transaction, $targetNow = null)
+    private function calculateRemainingTime($transaction)
     {
-        $now = $targetNow ?? Carbon::now();
-        $startDateTime = Carbon::parse($transaction->booking_date_only . ' ' . $transaction->start_time);
-        $endDateTime = $this->calculateBookingEndTime($transaction);
+        try {
+            $now = Carbon::now();
 
-        // ✅ Untuk status "booked" (belum dimulai), hitung waktu sampai mulai
-        if ($now->lt($startDateTime)) {
-            $diffInMinutes = $now->diffInMinutes($startDateTime, false);
-            
-            if ($diffInMinutes <= 0) {
-                return ['formatted' => null, 'minutes' => 0];
+            // ✅ FIX: Gunakan cara yang sama seperti di method lainnya
+            $startDateTime = Carbon::parse($transaction->booking_date);
+            [$hours, $minutes, $seconds] = explode(':', $transaction->start_time);
+            $startDateTime->setTime($hours, $minutes, $seconds);
+
+            $endDateTime = $this->calculateBookingEndTime($transaction);
+
+            \Log::debug('Remaining time calculation:', [
+                'now' => $now->toDateTimeString(),
+                'start' => $startDateTime->toDateTimeString(),
+                'end' => $endDateTime->toDateTimeString()
+            ]);
+
+            // ✅ Untuk status "booked" (belum dimulai), hitung waktu sampai mulai
+            if ($now->lt($startDateTime)) {
+                $diffInMinutes = $now->diffInMinutes($startDateTime, false);
+
+                if ($diffInMinutes <= 0) {
+                    return ['formatted' => null, 'minutes' => 0];
+                }
+
+                $hours = floor($diffInMinutes / 60);
+                $minutes = $diffInMinutes % 60;
+                $days = floor($hours / 24);
+                $remainingHours = $hours % 24;
+
+                if ($days > 0) {
+                    return [
+                        'formatted' => "Starts in {$days}d {$remainingHours}h",
+                        'minutes' => $diffInMinutes
+                    ];
+                } elseif ($hours > 0) {
+                    return [
+                        'formatted' => "Starts in {$hours}h {$minutes}m",
+                        'minutes' => $diffInMinutes
+                    ];
+                } else {
+                    return [
+                        'formatted' => "Starts in {$minutes}m",
+                        'minutes' => $diffInMinutes
+                    ];
+                }
             }
 
-            $hours = floor($diffInMinutes / 60);
-            $minutes = $diffInMinutes % 60;
-            $days = floor($hours / 24);
-            $remainingHours = $hours % 24;
+            // ✅ Untuk status "occupied" (sedang berlangsung), hitung waktu tersisa
+            if ($now->lte($endDateTime)) {
+                $diffInMinutes = $now->diffInMinutes($endDateTime, false);
 
-            if ($days > 0) {
-                return [
-                    'formatted' => "Starts in {$days}d {$remainingHours}h",
-                    'minutes' => $diffInMinutes
-                ];
-            } elseif ($hours > 0) {
-                return [
-                    'formatted' => "Starts in {$hours}h {$minutes}m",
-                    'minutes' => $diffInMinutes
-                ];
-            } else {
-                return [
-                    'formatted' => "Starts in {$minutes}m",
-                    'minutes' => $diffInMinutes
-                ];
+                if ($diffInMinutes <= 0) {
+                    return ['formatted' => null, 'minutes' => 0];
+                }
+
+                $hours = floor($diffInMinutes / 60);
+                $minutes = $diffInMinutes % 60;
+                $days = floor($hours / 24);
+                $remainingHours = $hours % 24;
+
+                if ($days > 0) {
+                    return [
+                        'formatted' => "{$days}d {$remainingHours}h remaining",
+                        'minutes' => $diffInMinutes
+                    ];
+                } elseif ($hours > 0) {
+                    return [
+                        'formatted' => "{$hours}h {$minutes}m remaining",
+                        'minutes' => $diffInMinutes
+                    ];
+                } else {
+                    return [
+                        'formatted' => "{$minutes}m remaining",
+                        'minutes' => $diffInMinutes
+                    ];
+                }
             }
+
+            return ['formatted' => null, 'minutes' => 0];
+        } catch (\Exception $e) {
+            \Log::error('Error calculating remaining time: ' . $e->getMessage());
+            return ['formatted' => null, 'minutes' => 0];
         }
-
-        // ✅ Untuk status "occupied" (sedang berlangsung), hitung waktu tersisa
-        if ($now->lte($endDateTime)) {
-            $diffInMinutes = $now->diffInMinutes($endDateTime, false);
-            
-            if ($diffInMinutes <= 0) {
-                return ['formatted' => null, 'minutes' => 0];
-            }
-
-            $hours = floor($diffInMinutes / 60);
-            $minutes = $diffInMinutes % 60;
-            $days = floor($hours / 24);
-            $remainingHours = $hours % 24;
-
-            if ($days > 0) {
-                return [
-                    'formatted' => "{$days}d {$remainingHours}h remaining",
-                    'minutes' => $diffInMinutes
-                ];
-            } elseif ($hours > 0) {
-                return [
-                    'formatted' => "{$hours}h {$minutes}m remaining",
-                    'minutes' => $diffInMinutes
-                ];
-            } else {
-                return [
-                    'formatted' => "{$minutes}m remaining",
-                    'minutes' => $diffInMinutes
-                ];
-            }
-        }
-
-        return ['formatted' => null, 'minutes' => 0];
     }
 
     private function getServiceCategoryFromRoom($room)
@@ -361,7 +408,7 @@ class RoomAssignController extends Controller
         if ($room->roomType) {
             return $room->roomType->service_category_id ?? 1; // Default ke 1 jika tidak ada
         }
-        
+
         return 1; // Default service category
     }
 
@@ -369,7 +416,7 @@ class RoomAssignController extends Controller
     {
         $icons = [
             'Meeting Room' => '🏢',
-            'Private Office' => '🚪', 
+            'Private Office' => '🚪',
             'Sharing Room' => '👥',
             'Virtual Office' => '💻',
             'Event Space' => '🎪'
@@ -381,7 +428,7 @@ class RoomAssignController extends Controller
     public function getAvailableCustomers()
     {
         try {
-            $customers = Transaction::where('status', 'settlement')
+            $customerQuery = Transaction::where('status', 'settlement')
                 ->where(function($query) {
                     $query->whereDate('booking_date', '>', now())
                           ->orWhere(function($q) {
@@ -389,8 +436,12 @@ class RoomAssignController extends Controller
                                 ->where('start_time', '>', now()->format('H:i:s'));
                           });
                 })
-                ->with(['room', 'serviceCategory'])
-                ->get()
+                ->with(['room', 'serviceCategory']);
+
+            // ✅ Scope ke lokasi admin yang login (bypass ID 5 / finance = semua)
+            $this->applyLocationScope($customerQuery);
+
+            $customers = $customerQuery->get()
                 ->map(function($transaction) {
                     return [
                         'orderId' => $transaction->order_id,
@@ -423,14 +474,13 @@ class RoomAssignController extends Controller
     private function formatDuration($transaction)
     {
         $parts = [];
-        
+
         if ($transaction->jam > 0) $parts[] = $transaction->jam . ' jam';
         if ($transaction->hari > 0) $parts[] = $transaction->hari . ' hari';
         if ($transaction->minggu > 0) $parts[] = $transaction->minggu . ' minggu';
         if ($transaction->bulan > 0) $parts[] = $transaction->bulan . ' bulan';
         if ($transaction->tahun > 0) $parts[] = $transaction->tahun . ' tahun';
-        
+
         return $parts ? implode(', ', $parts) : 'No duration';
     }
-
 }

@@ -16,13 +16,18 @@ class LocationScope implements Scope
      * @param  \Illuminate\Database\Eloquent\Model  $model
      * @return void
      */
-    public function apply(Builder $builder, Model $model)
+        public function apply(Builder $builder, Model $model)
     {
         if (Auth::check()) {
             $user = Auth::user();
             
-            // Only apply the location scope for regular admins
+            // Only apply the location scope for regular admins on admin panel routes
             if ($user->role === 'admin' && !empty($user->location_id)) {
+                // Jangan batasi jika request di luar admin panel (misal customer booking form / API publik)
+                if (!request()->is('admin') && !request()->is('admin/*')) {
+                    return;
+                }
+
                 if ($model instanceof \App\Models\Location) {
                     $builder->where($model->getTable() . '.id', $user->location_id);
                 } else {

@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (!Schema::hasColumn('service_highlight_room_type', 'service_type')) {
+            return;
+        }
         Schema::table('service_highlight_room_type', function (Blueprint $table) {
             // Hanya hapus service_type, pertahankan service_category_id
             $table->dropColumn('service_type');

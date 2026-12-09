@@ -10,11 +10,17 @@ class AddSuperadminRoleToUsersTable extends Migration
      */
     public function up()
     {
-        // SANGAT SIMPLE: Hanya 1 line SQL
-        DB::statement("ALTER TABLE `users` 
-            MODIFY COLUMN `role` 
-            ENUM('customer', 'mitra', 'admin', 'superadmin') 
-            NOT NULL DEFAULT 'customer'");
+        // Preserve roles introduced by later/manual deployments, such as finance.
+        $column = DB::selectOne("SHOW COLUMNS FROM `users` LIKE 'role'");
+        $type = $column->Type;
+        if (!str_starts_with($type, 'enum(')) {
+            throw new RuntimeException('Expected users.role to be an enum');
+        }
+        if (str_contains($type, "'superadmin'")) {
+            return;
+        }
+        $type = substr($type, 0, -1) . ",'superadmin')";
+        DB::statement("ALTER TABLE `users` MODIFY COLUMN `role` {$type} NOT NULL DEFAULT 'customer'");
     }
 
     /**

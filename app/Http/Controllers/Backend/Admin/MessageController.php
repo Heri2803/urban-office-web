@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend\Admin;
 
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Http\Controllers\Controller;
 use App\Models\Message;
 use App\Models\User;
@@ -13,57 +14,70 @@ use Illuminate\Support\Facades\Log;
 
 class MessageController extends Controller
 {
+    use ScopesByLocation;
+
     /**
      * Get list of customers by admin location
      */
-        public function getAllMessageUsers()
-{
-    try {
-        $admin = auth()->user();
-        
-        \Log::info('=== DEBUG: getAllMessageUsers with transaction-based location ===');
-        
-        // Ambil users dengan location berdasarkan transactions
-        $users = User::where('users.id', '!=', $admin->id)
-            ->whereIn('users.role', ['customer', 'mitra'])
-            ->leftJoin('transactions', function($join) {
-                $join->on('transactions.user_id', '=', 'users.id')
-                     ->whereNotNull('transactions.location_id');
-            })
-            ->select(
-                'users.id',
-                'users.name',
-                'users.email',
-                'users.role',
-                'users.profile_photo',
-                // Ambil location_id dari transactions, jika tidak ada gunakan NULL
-                \DB::raw('MAX(transactions.location_id) as transaction_location_id')
-            )
-            ->groupBy('users.id', 'users.name', 'users.email', 'users.role', 'users.profile_photo')
-            ->orderBy('users.name')
-            ->get()
-            ->map(function($user) use ($admin) {
-                $locationId = $user->transaction_location_id;
-                
-                // Filter: hanya tampilkan jika location NULL atau sama dengan admin
-                // Atau hapus filter ini untuk testing
-                if ($locationId && $locationId != $admin->location_id) {
-                    return null; // Skip users dengan location berbeda
-                }
-                
-                return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'role' => $user->role,
-                    'location_id' => $locationId,
-                    'profile_photo' => $user->profile_photo ? asset('storage/' . $user->profile_photo) : null,
-                    'role_badge' => $this->getRoleBadge($user->role),
-                    'has_transactions' => !is_null($locationId)
-                ];
-            })
-            ->filter() // Hapus null values
-            ->values(); // Reset array keys
+    public function getAllMessageUsers()
+    {
+        try {
+            $admin = auth()->user();
+            $canBypass = $this->canBypassLocation();
+            $adminLocationId = optional($admin)->location_id;
+            
+            if (!$canBypass && !$adminLocationId) {
+                return response()->json([
+                    'success' => true,
+                    'users' => [],
+                ]);
+            }
+
+            // Customer IDs berdasarkan cabang admin
+            if (!$canBypass) {
+                $customerIds = Transaction::where('location_id', $adminLocationId)
+                    ->whereNotNull('user_id')
+                    ->distinct()
+                    ->pluck('user_id')
+                    ->toArray();
+
+                $users = User::where('id', '!=', $admin->id)
+                    ->whereIn('role', ['customer', 'mitra'])
+                    ->whereIn('id', $customerIds)
+                    ->orderBy('name')
+                    ->get()
+                    ->map(function($user) use ($adminLocationId) {
+                        return [
+                            'id' => $user->id,
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'role' => $user->role,
+                            'location_id' => $adminLocationId,
+                            'profile_photo' => $user->profile_photo ? asset('storage/' . $user->profile_photo) : null,
+                            'role_badge' => $this->getRoleBadge($user->role),
+                            'has_transactions' => true
+                        ];
+                    })
+                    ->values();
+            } else {
+                $users = User::where('id', '!=', $admin->id)
+                    ->whereIn('role', ['customer', 'mitra'])
+                    ->orderBy('name')
+                    ->get()
+                    ->map(function($user) {
+                        return [
+                            'id' => $user->id,
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'role' => $user->role,
+                            'location_id' => $user->location_id,
+                            'profile_photo' => $user->profile_photo ? asset('storage/' . $user->profile_photo) : null,
+                            'role_badge' => $this->getRoleBadge($user->role),
+                            'has_transactions' => true
+                        ];
+                    })
+                    ->values();
+            }
             
         \Log::info('Users found (transaction-based):', [
             'count' => $users->count(),
@@ -123,16 +137,18 @@ class MessageController extends Controller
         try {
             $admin = auth()->user();
             
-            // Check if user exists and has transaction in admin location
-            $hasTransaction = Transaction::where('user_id', $userId)
-                ->where('location_id', $admin->location_id)
-                ->exists();
-            
-            if (!$hasTransaction) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User not found or has no booking in your location'
-                ], 404);
+            // Check if user exists and has transaction in admin location (unless bypass)
+            if (!$this->canBypassLocation()) {
+                $hasTransaction = Transaction::where('user_id', $userId)
+                    ->where('location_id', $admin->location_id)
+                    ->exists();
+                
+                if (!$hasTransaction) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'User not found or has no booking in your location'
+                    ], 404);
+                }
             }
 
             $user = User::where('id', $userId)
@@ -396,17 +412,34 @@ class MessageController extends Controller
             ], 404);
         }
         
-        // Untuk sekarang, IGNORE location check atau log saja
-        if ($customer->location_id && $customer->location_id != $admin->location_id) {
-            \Log::warning('Location mismatch but allowing anyway', [
-                'admin_location' => $admin->location_id,
-                'customer_location' => $customer->location_id
-            ]);
-            // Comment return untuk allow semua
-            // return response()->json([
-            //     'success' => false,
-            //     'message' => 'Customer not found or not in your location'
-            // ], 404);
+        // Cek otorisasi akses customer untuk admin cabang (superadmin & finance bypass)
+        if (!$this->canBypassLocation()) {
+            $adminLocationId = optional($admin)->location_id;
+            if (!$adminLocationId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses ke percakapan ini.'
+                ], 403);
+            }
+
+            $hasBranchTx = Transaction::where('user_id', $customerId)
+                ->where('location_id', $adminLocationId)
+                ->exists();
+
+            $sameLocation = $customer->location_id && (int) $customer->location_id === (int) $adminLocationId;
+
+            if (!$hasBranchTx && !$sameLocation) {
+                \Log::warning('Unauthorized access attempt to customer conversation', [
+                    'admin_id' => $admin->id,
+                    'admin_location' => $adminLocationId,
+                    'customer_id' => $customerId,
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses ke percakapan customer cabang lain.'
+                ], 403);
+            }
         }
         
         \Log::info('✅ User found, proceeding with messages...');
@@ -577,7 +610,8 @@ class MessageController extends Controller
         
         // Middleware admin check di dalam controller
         $this->middleware(function ($request, $next) {
-            if (auth()->check() && auth()->user()->role !== 'admin') {
+            $user = auth()->user();
+            if ($user && !in_array($user->role, ['admin', 'superadmin', 'finance'], true)) {
                 if ($request->expectsJson()) {
                     return response()->json([
                         'success' => false,

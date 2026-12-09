@@ -18,6 +18,7 @@ class Promo extends Model
         'name', 'code', 'description', 'promo_type_id', 'promo_category_id',
         'status', 'start_date', 'end_date', 'priority', 'locations', 'service_types',
         'image_url', 'thumbnail_url', 'images', 'discount_amount', 'discount_type',
+        'discount_sponsor',
         'min_transaction', 'usage_limit', 'usage_per_user', 'view_count', 'click_count',
         'usage_count', 'is_approved', 'approved_at', 'approved_by', 'created_by', 'updated_by'
     ];
@@ -61,6 +62,11 @@ class Promo extends Model
         return $this->hasMany(PromoUsage::class);
     }
 
+    public function notarisRequests(): HasMany
+    {
+        return $this->hasMany(NotarisServiceRequest::class, 'promo_id');
+    }
+
     public function users()
     {
         return $this->belongsToMany(User::class, 'promo_user')
@@ -83,8 +89,21 @@ class Promo extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    // Scopes
+    public function scopeActivePublicDiscountBanners($query)
+    {
+        $now = now();
+
+        return $query->where('promo_type_id', 1)
+            ->where('status', 'active')
+            ->where('is_approved', true)
+            ->where('discount_amount', '>', 0)
+            ->where('start_date', '<=', $now->copy()->endOfDay())
+            ->where('end_date', '>=', $now->copy()->startOfDay());
+    }
+
     // Accessors & Mutators
-    public function getIsActiveAttribute(): bool
+        public function getIsActiveAttribute(): bool
     {
         $now = now();
 
@@ -99,12 +118,21 @@ class Promo extends Model
     public function getImageUrlAttribute($value): ?string
     {
         if (!$value) return null;
-        
-        if (str_starts_with($value, 'http') || str_starts_with($value, '/storage/')) {
+
+        if (str_starts_with($value, '/storage/')) {
             return $value;
         }
 
-        return asset('storage/' . $value);
+        if (str_starts_with($value, 'http')) {
+            $path = parse_url($value, PHP_URL_PATH);
+            if ($path && str_starts_with($path, '/storage/')) {
+                return $path;
+            }
+            return $value;
+        }
+
+        // Gunakan path root-relative agar tidak gagal muat saat host aktif (127.0.0.1 / localhost / ngrok) berbeda dari APP_URL
+        return '/storage/' . ltrim($value, '/');
     }
 
     public function getDaysRemainingAttribute(): int

@@ -35,6 +35,11 @@ class DocumentUploadRequest extends FormRequest
                 'mimes:pdf,jpg,jpeg,png',
                 'max:2048', // 2MB
             ],
+            'notes' => [              // ← tambahkan ini
+            'nullable',
+            'string',
+            'max:500',
+        ],
         ];
     }
 
@@ -48,6 +53,7 @@ class DocumentUploadRequest extends FormRequest
             'document.required' => 'File dokumen wajib diupload',
             'document.mimes' => 'Format file harus PDF, JPG, atau PNG',
             'document.max' => 'Ukuran file maksimal 2MB',
+            'notes.max' => 'Catatan maksimal 500 karakter',
         ];
     }
 }

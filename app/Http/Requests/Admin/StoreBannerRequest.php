@@ -25,12 +25,13 @@ class StoreBannerRequest extends FormRequest
             'end_date' => 'required|date|after:start_date',
             'priority' => 'nullable|integer|min:1|max:10',
             'status' => 'required|in:active,inactive,draft,upcoming,ended',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'image' => self::imageValidationRules($this->input('category_id')),
             
             // Optional fields for all types
             'service_types' => 'sometimes|array',
             'service_types.*' => 'string',
             'discount_type' => 'sometimes|in:percentage,fixed',
+            'discount_sponsor' => 'nullable|in:urban,notaris',
             'discount_amount' => 'sometimes|numeric|min:0',
             'min_transaction' => 'sometimes|numeric|min:0',
             'usage_limit' => 'sometimes|integer|min:0',
@@ -51,10 +52,10 @@ class StoreBannerRequest extends FormRequest
             $rules['locations.*'] = 'integer|exists:locations,id';
         }
 
-        if ($promoType == 2) { // Discount type
+        if (in_array((int) $promoType, [2, 3], true)) { // Discount & Voucher type
             $rules['service_types'] = 'required|array|min:1';
             $rules['discount_type'] = 'required|in:percentage,fixed';
-            $rules['discount_amount'] = 'required|numeric|min:0';
+            $rules['discount_amount'] = 'required|numeric|gt:0';
             
             // Validasi percentage discount
             if ($this->input('discount_type') === 'percentage') {
@@ -63,6 +64,41 @@ class StoreBannerRequest extends FormRequest
         }
 
         return $rules; // PASTIKAN RETURN DI AKHIR METHOD
+    }
+
+    /**
+     * Aturan validasi gambar banner bersama (Create & Update):
+     * maks. 2MB; Hero Banner (category_id=1) wajib rasio ~1600×720 (20:9), kategori lain wajib ~16:9.
+     */
+    public static function imageValidationRules(mixed $categoryId = null): array
+    {
+        $isHeroBanner = (int) $categoryId === 1;
+        $targetRatio = $isHeroBanner ? (1600 / 720) : (16 / 9);
+        $errorMessage = $isHeroBanner
+            ? 'Hero Banner wajib berasio 1600×720 px.'
+            : 'Rasio gambar wajib 16:9 (rekomendasi 1600×900 px).';
+
+        return [
+            'nullable',
+            'image',
+            'mimes:jpeg,png,jpg,gif,webp',
+            'max:2048',
+            function (string $attribute, mixed $value, \Closure $fail) use ($targetRatio, $errorMessage): void {
+                if (! $value instanceof \Illuminate\Http\UploadedFile) {
+                    return;
+                }
+
+                $dims = @getimagesize($value->getRealPath());
+                if (! $dims || empty($dims[0]) || empty($dims[1])) {
+                    return;
+                }
+
+                $ratio = $dims[0] / $dims[1];
+                if (abs($ratio - $targetRatio) / $targetRatio > 0.10) {
+                    $fail($errorMessage);
+                }
+            },
+        ];
     }
 
     public function messages(): array
@@ -84,7 +120,7 @@ class StoreBannerRequest extends FormRequest
             'status.in' => 'Selected status is invalid',
             
             'image.image' => 'The file must be an image',
-            'image.mimes' => 'Image must be JPEG, PNG, JPG, or GIF format',
+            'image.mimes' => 'Image must be JPEG, PNG, JPG, GIF, or WebP format',
             'image.max' => 'Image size must not exceed 2MB',
 
             // Conditional messages untuk discount

@@ -32,12 +32,6 @@
         </div>
 
         <div class="mb-4">
-            <label class="block text-gray-700">Paket</label>
-            <input type="text" name="paket" value="{{ old('paket', $user->paket) }}"
-                   class="w-full border rounded px-3 py-2">
-        </div>
-
-        <div class="mb-4">
             <label class="block text-gray-700">Foto Profil</label>
             <input type="file" name="profile_photo" class="w-full border rounded px-3 py-2">
         </div>

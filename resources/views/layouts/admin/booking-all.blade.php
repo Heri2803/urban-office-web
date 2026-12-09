@@ -49,14 +49,14 @@
                         </button>
                     </div>
                 </div>
-            </div>   
-            <a href="{{ route('admin.booking.walk-in-booking') }}" class="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2 text-sm">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                </svg>
-                <span class="hidden sm:inline">Walk-in Booking</span>
-                <span class="sm:hidden">Walk-in</span>
-            </a>
+            </div>
+            <!--<a href="{{ route('admin.booking.walk-in-booking') }}" class="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2 text-sm">-->
+            <!--    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">-->
+            <!--        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>-->
+            <!--    </svg>-->
+            <!--    <span class="hidden sm:inline">Walk-in Booking</span>-->
+                <!--<span class="sm:hidden">Walk-in</span>-->
+            <!--</a>-->
         </div>
     </div>
     {{-- Summary Cards --}}
@@ -157,7 +157,6 @@
                 <label class="block text-sm font-medium text-gray-700 mb-2">Booking Date</label>
                 <input type="date" x-model="filters.date" @change="applyFilters()" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
-
 
             {{-- Date Range From --}}
             <div>
@@ -288,45 +287,78 @@
                 </template>
             </div>
         </div>
+        {{-- ================================================= --}}
+        {{-- 2. PAGINATION - FIXED (No overflow)                --}}
+        {{-- ================================================= --}}
+        <div class="px-4 sm:px-6 py-4 border-t border-gray-200"
+             x-show="!loading && bookings.length > 0 && totalPages > 1">
 
-        {{-- Empty State untuk Bookings --}}
-        <div x-show="!loading && bookings.length === 0" class="p-12 text-center">
-            <div class="max-w-md mx-auto">
-                <div class="text-6xl mb-4">📅</div>
-                <h3 class="text-lg font-semibold text-gray-800 mb-2">Belum ada transaksi</h3>
-                <p class="text-gray-600">
-                    Belum ada data pemesanan yang masuk untuk cabang ini.
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                
+                {{-- Pagination Info --}}
+                <p class="text-sm text-gray-600 text-center sm:text-left">
+                    Showing <span class="font-semibold" x-text="paginationStart"></span> to
+                    <span class="font-semibold" x-text="paginationEnd"></span> of
+                    <span class="font-semibold" x-text="totalItems"></span> entries
                 </p>
-            </div>
-        </div>
-        {{-- ================================================= --}}
-        {{-- 2. PAGINATION (Berada di luar grid)                --}}
-        {{-- ================================================= --}}
-        <div class="px-4 sm:px-6 py-4 border-t border-gray-200 flex items-center justify-between" x-show="!loading && bookings.length > 0">
-            <p class="text-sm text-gray-600">
-                Showing <span class="font-semibold" x-text="paginationStart"></span> to 
-                <span class="font-semibold" x-text="paginationEnd"></span> of 
-                <span class="font-semibold" x-text="totalItems"></span> entries
-            </p>
-            <div class="flex gap-2">
-                <button @click="previousPage()" 
-                        :disabled="currentPage === 1 || loading"
-                        class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                    Previous
-                </button>
+
+                {{-- Page Navigation Controls --}}
+                <div class="flex items-center justify-center gap-2">
+
+                    {{-- Previous Button --}}
+                    <button @click="previousPage()"
+                            :disabled="currentPage === 1 || loading"
+                            :class="currentPage === 1 || loading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100 active:bg-gray-200'"
+                            class="flex items-center justify-center px-3 md:px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                        <span class="hidden sm:inline ml-2">Previous</span>
+                    </button>
+
+                    {{-- Page Numbers --}}
+                    <div class="flex items-center gap-1">
+                        <template x-for="item in getVisiblePages()" :key="item.key">
+                            <div>
+
+                                {{-- Page Number Button --}}
+                                <button x-if="!item.isEllipsis"
+                                        @click="goToPage(item.value)"
+                                        :class="item.value === currentPage
+                                            ? 'bg-blue-600 text-white border-blue-600'
+                                            : 'bg-white text-gray-700 hover:bg-gray-100 border-gray-300'"
+                                        class="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center text-sm font-medium border rounded-lg transition-colors"
+                                        x-text="item.value">
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+
+                    {{-- Next Button --}}
+                    <button @click="nextPage()"
+                            :disabled="currentPage === totalPages || loading"
+                            :class="currentPage === totalPages || loading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100 active:bg-gray-200'"
+                            class="flex items-center justify-center px-3 md:px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition-colors">
+                        <span class="hidden sm:inline mr-2">Next</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+
+                </div>
+
+                {{-- Entries Per Page (Optional) --}}
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-gray-600">Show</span>
+                    <select x-model="entriesPerPage" @change="updateEntriesPerPage()"
+                            class="px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
                 
-                <template x-for="page in totalPages" :key="page">
-                    <button @click="goToPage(page)" 
-                            :class="currentPage === page ? 'bg-blue-600 text-white' : 'border border-gray-300 text-gray-700 hover:bg-gray-50'"
-                            class="px-3 py-1.5 rounded-lg text-sm transition"
-                            x-text="page"></button>
-                </template>
-                
-                <button @click="nextPage()" 
-                        :disabled="currentPage === totalPages || loading"
-                        class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                    Next
-                </button>
             </div>
         </div>
     </div>
@@ -413,7 +445,7 @@
                             </div>
                             <div>
                                 <p class="text-xs text-gray-600">Company</p>
-                                <p class="text-sm font-medium text-gray-800" x-text="selectedBooking?.customerCompanyName || '-'"></p>
+                                <p class="text-sm font-medium text-gray-800" x-text="selectedBooking?.customerCompany || '-'"></p>
                             </div>
                         </div>
                     </div>
@@ -535,8 +567,7 @@ function bookingAllData() {
             dateFrom: '',
             dateTo: '',
             search: '',
-            searchQuery: '', // Untuk debounced search
-            limit: ''
+            searchQuery: '' // Untuk debounced search
         },
 
         // Pagination
@@ -634,12 +665,19 @@ function bookingAllData() {
 
         get paginationEnd() {
             const end = this.currentPage * this.entriesPerPage;
-            return end > this.totalItems ? this.totalItems : end;
+            return Math.min(end, this.totalItems);
         },
 
         // Methods
         formatCurrency(value) {
             return 'Rp ' + Number(value).toLocaleString('id-ID');
+        },
+
+        getBasePrice(booking) {
+            if (!booking) return 0;
+            const grossAmount = booking.gross_amount || 0;
+            const lunchTotal = booking.lunchTotal || 0;
+            return grossAmount - lunchTotal;
         },
 
         async resetFilter() {
@@ -650,8 +688,7 @@ function bookingAllData() {
                 dateFrom: '',
                 dateTo: '',
                 search: '',
-                searchQuery: '',
-                limit: ''
+                searchQuery: ''
             };
             this.currentPage = 1;
             await this.loadBookings();
@@ -688,7 +725,7 @@ function bookingAllData() {
             this.showDetailModal = true;
         },
 
-        // Di Alpine.js - PERBAIKI METHOD exportPdf
+        // Di Alpine.js - PERBAIKI METHOD exportExcel
        async exportPdf(limit = '') {
             try {
                 if (this.totalItems === 0) {
@@ -817,9 +854,9 @@ function bookingAllData() {
             buttons.forEach(button => {
                 button.innerHTML = `
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                     </svg>
-                    <span class="hidden sm:inline">Export PDF</span>
+                    <span class="hidden sm:inline">Export Excel</span>
                     <span class="sm:hidden">Export</span>
                 `;
                 button.disabled = false;
@@ -834,6 +871,41 @@ function bookingAllData() {
                 expire: { bg: 'bg-red-100', text: 'text-red-800' }
             };
             return colors[status] || { bg: 'bg-gray-100', text: 'text-gray-800' };
+        },
+
+        getVisiblePages() {
+            const total = this.totalPages;
+            const current = this.currentPage;
+
+            const makePages = (pages) => pages.map((p, index) => ({
+                value: p,
+                key: p === '...' ? `dots-${index}` : `page-${p}`,
+                isEllipsis: p === '...'
+            }));
+
+            if (total <= 7) {
+                return makePages(Array.from({ length: total }, (_, i) => i + 1));
+            }
+
+            if (current <= 4) {
+                return makePages([1, 2, 3, 4, 5, '...', total]);
+            }
+
+            if (current >= total - 3) {
+                return makePages([1, '...', total-4, total-3, total-2, total-1, total]);
+            }
+
+            return makePages([1, '...', current-1, current, current+1, '...', total]);
+        },
+
+        // Update method goToPage untuk handle '...'
+        async goToPage(page) {
+            if (page === '...' || page === null) return;
+            if (page >= 1 && page <= this.totalPages && page !== this.currentPage) {
+                this.currentPage = page;
+                await this.loadBookings();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         },
 
         // Format date untuk display

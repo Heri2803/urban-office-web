@@ -41,7 +41,7 @@
                             <input type="file" 
                                    id="bannerImage" 
                                    @change="handleImageUpload($event)"
-                                   accept="image/*" 
+                                   accept="image/jpeg,image/png,image/jpg,image/gif,image/webp" 
                                    class="hidden">
                             
                             <!-- Image Upload Placeholder -->
@@ -50,13 +50,20 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                                 </svg>
                                 <p class="text-sm text-gray-600 mb-1">Click to upload or drag and drop</p>
-                                <p class="text-xs text-gray-500">PNG, JPG, WebP up to 5MB</p>
-                                <p class="text-xs text-blue-500 mt-2 font-semibold">Disarankan: Rasio 16:9 atau resolusi 1920x1080 pixel agar pas di Hero Banner Dashboard.</p>
+                                <p class="text-xs text-gray-500">PNG, JPG, GIF, WebP maks. 2MB (otomatis dikonversi ke WebP)</p>
+                                <p class="text-xs text-blue-600 mt-2 font-semibold">Hero Banner: wajib rasio 1600×720 px &bull; Section/Popup: wajib 16:9 (1600×900 px).</p>
                             </div>
                             
                             <!-- Image Preview -->
                             <div x-show="form.imagePreview">
-                                <img :src="form.imagePreview || ''" alt="Preview" class="w-full h-48 object-cover rounded-lg mx-auto mb-3">
+                                <div class="relative w-full overflow-hidden rounded-lg mb-2 bg-gray-100"
+                                     :style="(Number(form.promo_type_id) === 1 && Number(form.promo_category_id) === 1) ? 'padding-bottom: 45%;' : 'padding-bottom: 56.25%;'">
+                                    <img :src="form.imagePreview || ''" alt="Preview" class="absolute inset-0 w-full h-full object-contain">
+                                </div>
+                                <div x-show="form.imageMeta" class="mb-2 flex justify-center">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border bg-green-100 text-green-700 border-green-200"
+                                          x-text="form.imageMeta ? (form.imageMeta.width + '×' + form.imageMeta.height + ' px (' + form.imageMeta.sizeKb + ' KB) • ' + (form.imageMeta.label || 'Rasio Valid')) : ''"></span>
+                                </div>
                                 <button type="button" 
                                         @click.stop="removeImage()"
                                         class="text-sm text-red-600 hover:text-red-700">
@@ -172,22 +179,23 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">
                             Service Types
-                            <span x-show="form.promo_type_id == 2" class="text-red-500">*</span>
+                            <span x-show="form.promo_type_id == 2 || form.promo_type_id == 3" class="text-red-500">*</span>
                         </label>
                         <select x-model="form.service_types" 
                                 multiple
-                                :required="form.promo_type_id == 2"
+                                :required="form.promo_type_id == 2 || form.promo_type_id == 3"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                             
                             <template x-for="type in roomTypes" :key="type.id">
                                 <option :value="type.name.toLowerCase().replace(/\s+/g, '-')" x-text="type.name"></option>
                             </template>
                             
+                            <option value="legalitas-notaris">Legalitas Notaris</option>
                             <option value="all-services">All Services</option>
                         </select>
                         <p class="text-xs text-gray-500 mt-1">Hold Ctrl to select multiple services</p>
-                        <p x-show="form.promo_type_id == 2" class="text-xs text-blue-500 mt-1">
-                            Required for discount promotions
+                        <p x-show="form.promo_type_id == 2 || form.promo_type_id == 3" class="text-xs text-blue-500 mt-1">
+                            Required for discount &amp; voucher promotions
                         </p>
                     </div>
 
@@ -196,31 +204,57 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">
                                 Discount Type
-                                <span x-show="form.promo_type_id == 2" class="text-red-500">*</span>
+                                <span x-show="form.promo_type_id == 2 || form.promo_type_id == 3" class="text-red-500">*</span>
                             </label>
                             <select x-model="form.discount_type"
-                                    :required="form.promo_type_id == 2"
+                                    :required="form.promo_type_id == 2 || form.promo_type_id == 3"
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                                 <option value="">Select Discount Type</option>
                                 <option value="percentage">Percentage (%)</option>
                                 <option value="fixed">Fixed Amount</option>
                             </select>
-                            <p x-show="form.promo_type_id != 2" class="text-xs text-gray-500 mt-1">Optional for banners</p>
+                            <p x-show="form.promo_type_id == 1" class="text-xs text-gray-500 mt-1">Optional for banners</p>
                         </div>
                         
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">
                                 Discount Amount
-                                <span x-show="form.promo_type_id == 2" class="text-red-500">*</span>
+                                <span x-show="form.promo_type_id == 2 || form.promo_type_id == 3" class="text-red-500">*</span>
                             </label>
                             <input type="number" 
                                 x-model="form.discount_amount"
-                                :required="form.promo_type_id == 2"
+                                :required="form.promo_type_id == 2 || form.promo_type_id == 3"
                                 min="0" 
                                 step="0.01"
                                 placeholder="0.00"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                            <p x-show="form.promo_type_id != 2" class="text-xs text-gray-500 mt-1">Optional for banners</p>
+                            <p x-show="form.promo_type_id == 1" class="text-xs text-gray-500 mt-1">Optional for banners</p>
+                        </div>
+                    </div>
+
+                    <!-- Sponsor Diskon / Subsidi -->
+                    <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            Sponsor Subsidi Diskon
+                        </label>
+                        <p class="text-xs text-gray-500 mb-2">Pihak yang menanggung potongan diskon saat promo digunakan (khususnya untuk pesanan Legalitas Notaris):</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="flex items-start p-2.5 bg-white border rounded-lg cursor-pointer hover:border-blue-500 transition-colors"
+                                   :class="form.discount_sponsor === 'urban' ? 'border-blue-500 ring-1 ring-blue-500 bg-blue-50/40' : 'border-gray-200'">
+                                <input type="radio" value="urban" x-model="form.discount_sponsor" class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                                <div class="ml-2.5">
+                                    <p class="text-xs font-semibold text-gray-800">🏢 Urban Office (Default)</p>
+                                    <p class="text-[10px] text-gray-500">Margin Urban terpotong, hak fee Notaris tetap 100% utuh</p>
+                                </div>
+                            </label>
+                            <label class="flex items-start p-2.5 bg-white border rounded-lg cursor-pointer hover:border-indigo-500 transition-colors"
+                                   :class="form.discount_sponsor === 'notaris' ? 'border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50/40' : 'border-gray-200'">
+                                <input type="radio" value="notaris" x-model="form.discount_sponsor" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                                <div class="ml-2.5">
+                                    <p class="text-xs font-semibold text-gray-800">⚖️ Notaris Rekanan</p>
+                                    <p class="text-[10px] text-gray-500">Hak fee Notaris terpotong, margin pendapatan Urban tetap utuh</p>
+                                </div>
+                            </label>
                         </div>
                     </div>
 
@@ -269,7 +303,6 @@
                             placeholder="1"
                             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                         <p x-show="form.promo_type_id != 2" class="text-xs text-gray-500 mt-1">Optional for banners</p>
-                        <p x-show="form.promo_type_id != 2" class="text-xs text-gray-500 mt-1">Optional for banners</p>
                     </div>
 
                     <!-- [NEW] TARGET CUSTOMER AIR-DROP (Khusus Voucher) -->
@@ -304,15 +337,15 @@
                             </div>
 
                             <div class="relative mb-2">
-                                <input type="text"
-                                       x-model="customerSearch"
-                                       @keydown.enter.prevent
-                                       placeholder="Cari nama atau email customer..."
-                                       class="w-full pl-9 pr-3 py-2 border border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-sm">
-                                <svg class="w-4 h-4 text-blue-400 absolute left-3 top-1/2 transform -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                                </svg>
-                            </div>
+                                    <input type="text"
+                                           x-model="customerSearch"
+                                           @keydown.enter.prevent
+                                           placeholder="Cari nama atau email customer..."
+                                           class="w-full pl-9 pr-3 py-2 border border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-sm">
+                                    <svg class="w-4 h-4 text-blue-400 absolute left-3 top-1/2 transform -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                    </svg>
+                                </div>
 
                             <div class="border border-blue-300 rounded-lg p-3 max-h-48 overflow-y-auto bg-white">
                                 <template x-if="filteredTargetCustomers.length === 0">

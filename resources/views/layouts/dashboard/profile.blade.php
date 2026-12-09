@@ -17,31 +17,75 @@
             <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between h-full p-4 sm:p-6 lg:p-8">
                 <div class="flex flex-col md:flex-row items-start md:items-center space-y-3 md:space-y-0 md:space-x-4 w-full">
                     {{-- Profile Image --}}
-                    <div class="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-full overflow-hidden border-4 border-white shadow-lg animate-slide-in-left cursor-pointer"
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-full overflow-hidden border-4 border-white shadow-lg animate-slide-in-left cursor-pointer flex items-center justify-center"
                          onclick="toggleUserPopup()">
                         @auth
-                        <img
-                            src="{{ Auth::user()->profile_photo ? asset('storage/' . Auth::user()->profile_photo) : 'https://via.placeholder.com/150' }}"
-                            alt="Profile"
-                            class="w-full h-full object-cover"
-                        />
-                    @else
-                        <img
-                            src="https://via.placeholder.com/150"
-                            alt="Guest"
-                            class="w-full h-full object-cover"
-                        />
-                    @endauth
+                            @if (Auth::user()->profile_photo)
+                                <!-- Jika user punya foto profil -->
+                                <img
+                                    src="{{ url('/profile-photo/' . basename(Auth::user()->profile_photo)) }}"
+                                    alt="Profile"
+                                    class="w-full h-full object-cover"
+                                />
+                            @else
+                                <!-- Placeholder icon jika belum upload foto -->
+                                <svg 
+                                    class="w-8 h-8 sm:w-10 sm:h-10 text-gray-500" 
+                                    fill="currentColor" 
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path 
+                                        fill-rule="evenodd" 
+                                        d="M12 2a6 6 0 016 6c0 3.313-2.687 6-6 6s-6-2.687-6-6a6 6 0 016-6zm0 14c-4.418 0-8 2.015-8 4.5V22h16v-1.5c0-2.485-3.582-4.5-8-4.5z" 
+                                        clip-rule="evenodd" 
+                                    />
+                                </svg>
+                            @endif
+                        @else
+                            <!-- Jika user belum login -->
+                            <svg 
+                                class="w-8 h-8 sm:w-10 sm:h-10 text-gray-400" 
+                                fill="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path 
+                                    fill-rule="evenodd" 
+                                    d="M12 2a6 6 0 016 6c0 3.313-2.687 6-6 6s-6-2.687-6-6a6 6 0 016-6zm0 14c-4.418 0-8 2.015-8 4.5V22h16v-1.5c0-2.485-3.582-4.5-8-4.5z" 
+                                    clip-rule="evenodd" 
+                                />
+                            </svg>
+                        @endauth
                     </div>
+
                     
                     {{-- Profile Info --}}
+                    {{-- Ambil status terbaru dari transactions (sama seperti di component) --}}
+                    @php
+                        $latestTransaction = \App\Models\Transaction::where('user_id', Auth::id())
+                            ->orderByDesc('created_at')
+                            ->first();
+                        
+                        $currentPaket = ($latestTransaction && !empty($latestTransaction->room_type)) 
+                            ? $latestTransaction->room_type 
+                            : 'Guest';
+                    @endphp
+                    
                     <div class="text-white flex-1 animate-slide-in-up">
                         <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold">
                             Selamat Datang {{ Auth::user()->name ?? 'Guest' }}
                         </h1>
                         <div class="flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4 mt-2">
-                            <span class="inline-flex items-center bg-green-500 text-white text-xs sm:text-sm px-3 py-1 rounded-full font-medium w-fit">
-                                {{ Auth::user()->paket ?? 'Virtual Office' }}
+                            {{-- Tampilkan paket/status dari transactions terbaru --}}
+                            <span class="inline-flex items-center 
+                                @if($currentPaket === 'Guest')
+                                    bg-blue-500
+                                @elseif(in_array($currentPaket, ['VIP', 'Premium', 'Gold']))
+                                    bg-yellow-500
+                                @else
+                                    bg-green-500
+                                @endif
+                                text-white text-xs sm:text-sm px-3 py-1 rounded-full font-medium w-fit">
+                                {{ $currentPaket }}
                             </span>
                             <span class="text-sm sm:text-base opacity-90 break-all sm:break-normal">
                                 {{ Auth::user()->telephone ?? '08212345678' }} / 
@@ -52,12 +96,38 @@
 
                 </div>
                 
-                {{-- Detail Button --}}
-                <button 
-                    onclick="toggleUserPopup()"
-                    class="bg-white text-orange-500 px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-semibold hover:bg-gray-50 transition-all duration-300 shadow-lg animate-slide-in-right hover:scale-105 absolute top-4 right-4 sm:relative sm:top-auto sm:right-auto">
-                    Detail
-                </button>
+                 {{-- Action Buttons Container dengan Alpine.js --}}
+                <div x-data="{ 
+                        isAdmin: {{ Auth::user() && (Auth::user()->role === 'admin' || Auth::user()->role === 'finance') ? 'true' : 'false' }},
+                        hasLocation: {{ Auth::user() && Auth::user()->location_id ? 'true' : 'false' }}
+                    }" class="absolute top-4 right-4 sm:relative sm:top-auto sm:right-auto flex gap-2">
+                        
+                        {{-- Detail Button --}}
+                        <button 
+                            onclick="toggleUserPopup()"
+                            class="bg-white text-orange-500 px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-semibold hover:bg-gray-50 transition-all duration-300 shadow-lg animate-slide-in-right hover:scale-105">
+                            Detail
+                        </button>
+                    
+                        {{-- Receptionist Button dengan Alpine.js --}}
+                        <template x-if="isAdmin && hasLocation">
+                            <a 
+                                href="{{ route('admin.dashboard') }}"
+                                class="bg-white text-orange-500 px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-semibold hover:bg-gray-50 transition-all duration-300 shadow-lg animate-slide-in-right hover:scale-105 inline-flex items-center gap-2 border border-orange-200 hover:border-orange-300"
+                                style="animation-delay: 100ms"
+                                x-transition:enter="transition ease-out duration-300"
+                                x-transition:enter-start="opacity-0 transform scale-90"
+                                x-transition:enter-end="opacity-100 transform scale-100"
+                            >
+                                {{-- Icon Receptionist dengan warna orange --}}
+                                <svg class="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                </svg>
+                                <span class="hidden sm:inline text-orange-500">Admin</span>
+                                <span class="sm:hidden text-orange-500">Admin</span>
+                            </a>
+                        </template>
+                    </div>
             </div>
         </div>
 
@@ -85,22 +155,45 @@
                 
                 {{-- Profile Image and Name --}}
                 <div class="flex flex-col items-center mb-4 sm:mb-6">
-                    <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 bg-gray-100 rounded-full overflow-hidden border-4 border-orange-200 mb-3">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 bg-gray-100 rounded-full overflow-hidden border-4 border-orange-200 mb-3 flex items-center justify-center">
                         @auth
-                        <img
-                            src="{{ Auth::user()->profile_photo ? asset('storage/' . Auth::user()->profile_photo) : 'https://via.placeholder.com/150' }}"
-                            alt="Profile"
-                            class="w-full h-full object-cover"
-                        />
-                    @else
-                        <img
-                            src="https://via.placeholder.com/150"
-                            alt="Guest"
-                            class="w-full h-full object-cover"
-                        />
-                    @endauth
-
+                            @if (Auth::user()->profile_photo)
+                                <!-- Jika user punya foto profil -->
+                                <img
+                                    src="{{ url('/profile-photo/' . basename(Auth::user()->profile_photo)) }}"
+                                    alt="Profile"
+                                    class="w-full h-full object-cover"
+                                />
+                            @else
+                                <!-- Placeholder icon jika belum upload foto -->
+                                <svg 
+                                    class="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 text-gray-500" 
+                                    fill="currentColor" 
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path 
+                                        fill-rule="evenodd" 
+                                        d="M12 2a6 6 0 016 6c0 3.313-2.687 6-6 6s-6-2.687-6-6a6 6 0 016-6zm0 14c-4.418 0-8 2.015-8 4.5V22h16v-1.5c0-2.485-3.582-4.5-8-4.5z" 
+                                        clip-rule="evenodd" 
+                                    />
+                                </svg>
+                            @endif
+                        @else
+                            <!-- Jika user belum login -->
+                            <svg 
+                                class="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 text-gray-400" 
+                                fill="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path 
+                                    fill-rule="evenodd" 
+                                    d="M12 2a6 6 0 016 6c0 3.313-2.687 6-6 6s-6-2.687-6-6a6 6 0 016-6zm0 14c-4.418 0-8 2.015-8 4.5V22h16v-1.5c0-2.485-3.582-4.5-8-4.5z" 
+                                    clip-rule="evenodd" 
+                                />
+                            </svg>
+                        @endauth
                     </div>
+
                     @auth
                         <h4 class="text-base sm:text-lg lg:text-xl font-semibold text-gray-800">
                             {{ Auth::user()->name }}
@@ -151,12 +244,23 @@
                 </div>
 
                 {{-- Paket --}}
+                {{-- Ambil paket/status terbaru dari transactions --}}
+                @php
+                    $latestTransaction = \App\Models\Transaction::where('user_id', Auth::id())
+                        ->orderByDesc('created_at')
+                        ->first();
+                    
+                    $userPaket = ($latestTransaction && !empty($latestTransaction->room_type)) 
+                        ? $latestTransaction->room_type 
+                        : '-';
+                @endphp
+                
                 <div class="flex items-center space-x-3">
                     <span class="text-gray-400 text-sm sm:text-base">📦</span>
                     <div>
                         <p class="text-xs sm:text-sm text-gray-500">Paket</p>
                         <p class="text-sm sm:text-base text-gray-800">
-                            {{ optional(Auth::user())->paket ?? '-' }}
+                            {{ $userPaket }}
                         </p>
                     </div>
                 </div>
@@ -172,14 +276,57 @@
                     </div>
                 </div>
 
-                {{-- Tombol Edit Profil --}}
-                <div class="mt-6 flex justify-center">
+                {{-- Tombol Aksi Profil --}}
+                <div class="mt-6 flex flex-wrap justify-center gap-2.5">
                     <a href="{{ route('profile.edit', Auth::id()) }}"
-                    class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base rounded-lg shadow-md transition">
-                    ✏️ Edit Profil
+                       class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm rounded-lg shadow-md transition flex items-center gap-1.5">
+                        ✏️ Edit Profil
+                    </a>
+                    <a href="{{ route('customer.affiliate.index') }}"
+                       class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm rounded-lg shadow-md transition flex items-center gap-1.5 font-semibold">
+                        💼 Program Affiliate
                     </a>
                 </div>
             </div>
+            </div>
+        </div>
+        
+        {{-- ===== AFFILIATE SECTION (CLEAN & COMPACT) ===== --}}
+        <div class="px-4 sm:px-6 lg:px-8 pt-2 pb-2 animate-fade-in-up">
+            <div class="max-w-5xl mx-auto">
+                <div class="bg-white rounded-2xl shadow-md border border-gray-100 p-5 sm:p-7">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 bg-orange-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <svg class="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h2 class="text-lg sm:text-xl font-bold text-gray-800">Program Affiliate</h2>
+                                    @auth
+                                        @if(Auth::user()->isAffiliate())
+                                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700">Aktif</span>
+                                        @endif
+                                    @endauth
+                                </div>
+                                <p class="text-xs sm:text-sm text-gray-500">Dapatkan komisi dari rekomendasi sewa ruangan & kantor</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
+                            <a href="{{ route('customer.affiliate.index') }}"
+                               class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-300 hover:scale-105 shadow-md flex items-center justify-center gap-2 sm:w-auto w-full"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+                                </svg>
+                                <span>{{ Auth::user() && Auth::user()->isAffiliate() ? 'Buka Dashboard' : 'Gabung Affiliate' }}</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -237,46 +384,6 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M12 3a9 9 0 110 18A9 9 0 0112 3z"/>
                         </svg>
                         <span id="invoiceSearchErrorText"></span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- ===== MY SURATS SECTION ===== --}}
-        <div class="px-4 sm:px-6 lg:px-8 pt-2 pb-6 animate-fade-in-up">
-            <div class="max-w-5xl mx-auto">
-                <div class="bg-white rounded-2xl shadow-md border border-gray-100 p-5 sm:p-7">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="flex items-center space-x-3">
-                            <div class="w-9 h-9 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                                <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <h2 class="text-lg sm:text-xl font-bold text-gray-800">Kotak Surat Saya</h2>
-                                <p class="text-xs sm:text-sm text-gray-500">Lihat dan lacak surat fisik yang diterima oleh Urban Office</p>
-                            </div>
-                        </div>
-                        
-                        <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
-                            @auth
-                                @php $unreadSurats = auth()->user()->unreadSuratsCount(); @endphp
-                                @if($unreadSurats > 0)
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-red-100 text-red-800 text-xs font-bold rounded-full">
-                                        <span class="w-2 h-2 bg-red-500 rounded-full animate-ping"></span> {{ $unreadSurats }} Baru
-                                    </span>
-                                @endif
-                            @endauth
-                            <a href="{{ route('dashboard.surats.index') }}"
-                               class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-300 hover:scale-105 shadow-md flex items-center justify-center gap-2 sm:w-auto w-full"
-                            >
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
-                                </svg>
-                                Buka Kotak Surat
-                            </a>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -400,6 +507,46 @@
                     <button onclick="closeInvoiceModal()" class="px-5 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-all duration-300">
                         Tutup
                     </button>
+                </div>
+            </div>
+        </div>
+        
+                {{-- ===== MY SURATS SECTION ===== --}}
+        <div class="px-4 sm:px-6 lg:px-8 pt-2 pb-6 animate-fade-in-up">
+            <div class="max-w-5xl mx-auto">
+                <div class="bg-white rounded-2xl shadow-md border border-gray-100 p-5 sm:p-7">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 bg-orange-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <svg class="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h2 class="text-lg sm:text-xl font-bold text-gray-800">Kotak Surat Saya</h2>
+                                <p class="text-xs sm:text-sm text-gray-500">Lihat dan lacak surat fisik yang diterima oleh Urban Office</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
+                            @auth
+                                @php $unreadSurats = auth()->user()->unreadSuratsCount(); @endphp
+                                @if($unreadSurats > 0)
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-red-100 text-red-800 text-xs font-bold rounded-full">
+                                        <span class="w-2 h-2 bg-red-500 rounded-full animate-ping"></span> {{ $unreadSurats }} Baru
+                                    </span>
+                                @endif
+                            @endauth
+                            <a href="{{ route('dashboard.surats.index') }}"
+                               class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-300 hover:scale-105 shadow-md flex items-center justify-center gap-2 sm:w-auto w-full"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+                                </svg>
+                                Buka Kotak Surat
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -659,12 +806,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Close popup when pressing Escape key
     document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            if (showUserPopup) toggleUserPopup();
-            closeInvoiceModal();
+        if (e.key === 'Escape' && showUserPopup) {
+            toggleUserPopup();
         }
     });
-
+    
     // ========== INVOICE SEARCH ==========
     window.searchInvoice = function() {
         const input   = document.getElementById('invoiceSearchInput');

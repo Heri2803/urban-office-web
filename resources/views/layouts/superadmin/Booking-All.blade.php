@@ -3,90 +3,97 @@
 @section('content')
 <main x-data="bookingMonitor()" x-init="init()" class="p-4 sm:p-6 lg:p-10 space-y-6 bg-gray-50 min-h-screen">
 
-    {{-- 1. HEADER & ACTION BUTTONS --}}
+    {{-- 1. HEADER SECTION --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">
         <div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-800">📅 All Bookings</h1>
-            <p class="text-sm text-gray-500 mt-1">View and manage all bookings across branches</p>
-        </div>
-        <div class="flex space-x-2">
-            <button @click="openManualBookingModal()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 flex items-center">
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                New Manual Booking
-            </button>
-            <button class="px-4 py-2 border border-gray-300 bg-white rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 hidden sm:flex items-center">
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                </svg>
-                Bulk Actions
-            </button>
+            <p class="text-sm text-gray-500 mt-1">Monitor seluruh transaksi dan booking lintas cabang secara real-time</p>
         </div>
     </div>
 
     {{-- 2. QUICK STATS CARDS --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
-        <div class="bg-white rounded-xl shadow-md border-l-4 border-indigo-500 p-3 sm:p-4">
-            <p class="text-xs text-gray-500">Total Bookings</p>
-            <p class="text-xl sm:text-2xl font-bold text-gray-800" x-text="stats.total"></p>
+    <div class="space-y-3">
+        {{-- Row 1: 4 Compact Cards in 1 Row Grid --}}
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-indigo-500 p-3 flex flex-col justify-center">
+                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Total Bookings</p>
+                <p class="text-lg sm:text-xl font-extrabold text-gray-900 mt-1" x-text="stats.total"></p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-amber-400 p-3 flex flex-col justify-center">
+                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Pending Payment</p>
+                <p class="text-lg sm:text-xl font-extrabold text-amber-600 mt-1" x-text="stats.pendingCount"></p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-emerald-500 p-3 flex flex-col justify-center">
+                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Settlement</p>
+                <p class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1" x-text="stats.settlementCount"></p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-rose-500 p-3 flex flex-col justify-center">
+                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Expired</p>
+                <p class="text-lg sm:text-xl font-extrabold text-rose-600 mt-1" x-text="stats.expiredCount"></p>
+            </div>
         </div>
-        <div class="bg-white rounded-xl shadow-md border-l-4 border-yellow-500 p-3 sm:p-4">
-            <p class="text-xs text-gray-500">Pending Payment</p>
-            <p class="text-xl sm:text-2xl font-bold text-yellow-600" x-text="stats.pendingCount"></p>
-        </div>
-        <div class="bg-white rounded-xl shadow-md border-l-4 border-blue-500 p-3 sm:p-4">
-            <p class="text-xs text-gray-500">Active Bookings</p>
-            <p class="text-xl sm:text-2xl font-bold text-blue-600" x-text="stats.activeCount"></p>
-        </div>
-        <div class="bg-white rounded-xl shadow-md border-l-4 border-red-500 p-3 sm:p-4">
-            <p class="text-xs text-gray-500">Cancelled</p>
-            <p class="text-xl sm:text-2xl font-bold text-red-600" x-text="stats.cancelledCount"></p>
-        </div>
-        <div class="bg-white rounded-xl shadow-md border-l-4 border-green-500 p-3 sm:p-4 col-span-2 md:col-span-2 lg:col-span-2">
-            <p class="text-xs text-gray-500">Total Revenue</p>
-            <p class="text-xl sm:text-2xl font-bold text-green-600" x-text="'Rp ' + stats.revenue.toLocaleString('id-ID')"></p>
+
+        {{-- Row 2: 3 Revenue Cards Grid --}}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-emerald-500 p-3.5 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Revenue (Lunas)</p>
+                    <span class="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200 font-semibold">Settlement</span>
+                </div>
+                <p class="text-xl font-extrabold text-emerald-600 mt-2" x-text="'Rp ' + stats.revenue.toLocaleString('id-ID')"></p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-amber-400 p-3.5 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Nominal Pending</p>
+                    <span class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200 font-semibold">Potensi</span>
+                </div>
+                <p class="text-xl font-extrabold text-amber-600 mt-2" x-text="'Rp ' + stats.pendingRevenue.toLocaleString('id-ID')"></p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-indigo-500 p-3.5 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Gabungan Omset</p>
+                    <span class="text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-indigo-200 font-semibold">Lunas + Pending</span>
+                </div>
+                <p class="text-xl font-extrabold text-indigo-600 mt-2" x-text="'Rp ' + (stats.revenue + stats.pendingRevenue).toLocaleString('id-ID')"></p>
+            </div>
         </div>
     </div>
 
     {{-- 3. QUICK FILTER TABS --}}
     <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <button @click="quickFilter('all')" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg transition-colors"
-                    :class="activeQuickFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'">
-                All
+                    class="px-4 py-2 text-sm font-bold rounded-lg transition-all shadow-sm border"
+                    :class="activeQuickFilter === 'all' ? 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-300' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'">
+                All Bookings
             </button>
-            <button @click="quickFilter('today')" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg transition-colors"
-                    :class="activeQuickFilter === 'today' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'">
-                Today
-            </button>
-            <button @click="quickFilter('this-week')" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg transition-colors"
-                    :class="activeQuickFilter === 'this-week' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'">
-                This Week
-            </button>
+
             <button @click="quickFilter('pending')" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg transition-colors flex items-center"
-                    :class="activeQuickFilter === 'pending' ? 'bg-yellow-600 text-white' : 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'">
-                <span class="w-2 h-2 bg-current rounded-full mr-2"></span>
+                    class="px-4 py-2 text-sm rounded-lg transition-all shadow-sm flex items-center border"
+                    :class="activeQuickFilter === 'pending' ? 'bg-amber-300 text-amber-950 font-extrabold border-amber-500 ring-2 ring-amber-400' : 'bg-amber-50 text-amber-700 font-semibold border-amber-200 hover:bg-amber-100'">
+                <span class="w-2.5 h-2.5 bg-amber-500 rounded-full mr-2"></span>
                 Pending
             </button>
-            <button @click="quickFilter('need-assignment')" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg transition-colors flex items-center"
-                    :class="activeQuickFilter === 'need-assignment' ? 'bg-green-600 text-white' : 'bg-green-100 text-green-700 hover:bg-green-200'">
-                <span class="w-2 h-2 bg-current rounded-full mr-2"></span>
-                Need Assignment
+
+            <button @click="quickFilter('settlement')" 
+                    class="px-4 py-2 text-sm rounded-lg transition-all shadow-sm flex items-center border"
+                    :class="activeQuickFilter === 'settlement' ? 'bg-emerald-300 text-emerald-950 font-extrabold border-emerald-600 ring-2 ring-emerald-400' : 'bg-emerald-50 text-emerald-700 font-semibold border-emerald-200 hover:bg-emerald-100'">
+                <span class="w-2.5 h-2.5 bg-emerald-600 rounded-full mr-2"></span>
+                Settlement
             </button>
-            <button @click="quickFilter('active')" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg transition-colors"
-                    :class="activeQuickFilter === 'active' ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-700 hover:bg-purple-200'">
-                Active
+
+            <button @click="quickFilter('expired')" 
+                    class="px-4 py-2 text-sm rounded-lg transition-all shadow-sm flex items-center border"
+                    :class="activeQuickFilter === 'expired' ? 'bg-rose-300 text-rose-950 font-extrabold border-rose-600 ring-2 ring-rose-400' : 'bg-rose-50 text-rose-700 font-semibold border-rose-200 hover:bg-rose-100'">
+                <span class="w-2.5 h-2.5 bg-rose-600 rounded-full mr-2"></span>
+                Expired
             </button>
+
             <button @click="showAdvancedFilters = !showAdvancedFilters" 
-                    class="px-4 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center ml-auto">
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    class="px-4 py-2 text-sm font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center ml-auto transition-colors border border-gray-300">
+                <svg class="w-4 h-4 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                 </svg>
                 Advanced Filters
@@ -270,7 +277,7 @@
                             </td>
                             <td class="px-6 py-4">
                                 <div class="text-sm font-medium text-gray-900" x-text="booking.serviceType"></div>
-                                <div class="text-xs text-gray-500" x-text="booking.roomNumber || 'Communal'"></div>
+                                <div class="text-xs text-gray-500" x-text="booking.roomNumber ? ('Room ' + booking.roomNumber) : (booking.categoryName || 'Layanan Umum')"></div>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="text-sm text-gray-900" x-text="booking.date"></div>
@@ -305,32 +312,12 @@
                                         </svg>
                                     </button>
 
-                                    {{-- Mark as Check-in --}}
-                                    <button x-show="booking.bookingStatus === 'confirmed' && booking.roomNumber" 
-                                            @click="markAsCheckin(booking)"
-                                            class="text-purple-600 hover:text-purple-900" 
-                                            title="Mark as Check-in">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    </button>
-
                                     {{-- Print Invoice --}}
                                     <button @click="printInvoice(booking)"
                                             class="text-gray-600 hover:text-gray-900" 
                                             title="Print Invoice">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                                        </svg>
-                                    </button>
-
-                                    {{-- Cancel --}}
-                                    <button x-show="['pending', 'settlement'].includes(booking.paymentStatus)" 
-                                            @click="cancelBooking(booking)"
-                                            class="text-red-600 hover:text-red-900" 
-                                            title="Cancel Booking">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                                         </svg>
                                     </button>
                                 </div>
@@ -358,9 +345,9 @@
                     of <span class="font-medium" x-text="getPaginatedBookings().totalItems"></span> results
                 </div>
                 <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
-                    <button @click="changePage(pagination.currentPage - 1)" 
-                            :disabled="pagination.currentPage === 1"
-                            :class="pagination.currentPage === 1 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'"
+                    <button @click="changePage(parseInt(pagination.currentPage) - 1)" 
+                            :disabled="parseInt(pagination.currentPage) <= 1"
+                            :class="parseInt(pagination.currentPage) <= 1 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'"
                             class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500">
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" />
@@ -369,15 +356,15 @@
                     
                     <template x-for="page in getPaginationPages()" :key="page">
                         <button @click="changePage(page)" 
-                                :class="page === pagination.currentPage ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600' : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'"
+                                :class="parseInt(page) === parseInt(pagination.currentPage) ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600' : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'"
                                 class="relative inline-flex items-center px-4 py-2 border text-sm font-medium"
                                 x-text="page">
                         </button>
                     </template>
                     
-                    <button @click="changePage(pagination.currentPage + 1)" 
-                            :disabled="pagination.currentPage === getPaginatedBookings().totalPages"
-                            :class="pagination.currentPage === getPaginatedBookings().totalPages ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'"
+                    <button @click="changePage(parseInt(pagination.currentPage) + 1)" 
+                            :disabled="parseInt(pagination.currentPage) >= getPaginatedBookings().totalPages"
+                            :class="parseInt(pagination.currentPage) >= getPaginatedBookings().totalPages ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'"
                             class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500">
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
@@ -626,44 +613,14 @@
                         </div>
                         
                         {{-- Action Buttons --}}
-                        <div class="border-t pt-4 space-y-2">
+                        <div class="border-t pt-4">
                             <button @click="exportBookingPDF(selectedBooking)" 
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 flex items-center justify-center">
+                                    class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center justify-center">
                                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
                                 Export Invoice PDF
                             </button>
-
-                            <template x-if="selectedBooking.paymentStatus === 'settlement' && !selectedBooking.roomNumber">
-                                <button @click="assignRoomFromDetail()" 
-                                        class="w-full px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 flex items-center justify-center">
-                                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                                    </svg>
-                                    Assign Room
-                                </button>
-                            </template>
-
-                            <template x-if="selectedBooking.bookingStatus === 'confirmed' && selectedBooking.roomNumber">
-                                <button @click="markAsCheckin(selectedBooking)" 
-                                        class="w-full px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 flex items-center justify-center">
-                                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                    Mark as Check-in
-                                </button>
-                            </template>
-
-                            <template x-if="['pending', 'settlement'].includes(selectedBooking.paymentStatus)">
-                                <button @click="cancelBookingFromDetail()" 
-                                        class="w-full px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 flex items-center justify-center">
-                                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                    Cancel & Refund
-                                </button>
-                            </template>
                         </div>
                     </div>
                 </template>
@@ -754,8 +711,11 @@
                 perPage: 25
             },
 
-            // Data
-            mitras: [
+            // Data (nyata dari server)
+            mitras: @json($mitras),
+
+            /* === mitras mock (nonaktif) ===
+            _mockMitras: [
                 { 
                     id: 1, 
                     name: 'PT SBY Office', 
@@ -772,7 +732,8 @@
                         { id: 202, name: 'Jakarta Barat' }
                     ] 
                 },
-            ],
+            ]
+            === akhir mitras mock === */
             serviceTypes: ['Meeting Room', 'Private Office', 'Sharing Room', 'Coworking Space', 'Virtual Office', 'Event Space'],
 
             // Filters
@@ -793,11 +754,15 @@
             stats: { 
                 total: 0, 
                 revenue: 0, 
+                pendingRevenue: 0,
                 pendingCount: 0, 
-                activeCount: 0, 
-                cancelledCount: 0 
+                settlementCount: 0, 
+                expiredCount: 0 
             },
             
+            // Service Types (diambil dari tabel room_types)
+            serviceTypes: @json($serviceTypes ?? []),
+
             // Bookings
             allBookings: [],
 
@@ -807,34 +772,37 @@
                 this.generateDummyData();
                 this.calculateStats();
                 this.setInitialDateRange();
+
+                const urlParams = new URLSearchParams(window.location.search);
+                const searchQ = urlParams.get('search');
+                if (searchQ) {
+                    this.filters.search = searchQ;
+                }
             },
             
             setInitialDateRange() {
-                const today = new Date();
-                this.filters.endDate = today.toISOString().split('T')[0];
-                const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-                this.filters.startDate = firstDayOfMonth.toISOString().split('T')[0];
+                this.filters.startDate = '';
+                this.filters.endDate = '';
             },
 
             generateDummyData() {
-                this.allBookings = [
-                    { id: 'MR-101-001', customerName: 'Budi Santoso', customerEmail: 'budi@corp.com', customerPhone: '+62812345678', serviceType: 'Meeting Room', branchId: 101, branchName: 'Surabaya Center', mitraName: 'PT SBY Office', revenue: 500000, discount: 50000, paymentStatus: 'settlement', bookingStatus: 'confirmed', duration: '5 Jam', date: '2025-10-17', roomNumber: '201', adminPic: 'Admin Budi', bookingSource: 'online', paymentMethod: 'qris', transactionId: 'TRX-001' },
-                    { id: 'PO-201-002', customerName: 'Siti Rahayu', customerEmail: 'siti@freelance.net', customerPhone: '+62823456789', serviceType: 'Private Office', branchId: 201, branchName: 'Jakarta Selatan', mitraName: 'PT JKT Workspace', revenue: 4500000, paymentStatus: 'settlement', bookingStatus: 'occupied', duration: '1 Bulan', date: '2025-10-15', roomNumber: '302', adminPic: 'Admin Siti', bookingSource: 'manual', paymentMethod: 'va' },
-                    { id: 'CS-102-003', customerName: 'Ahmad Wijaya', customerEmail: 'ahmad@startup.co', customerPhone: '+62834567890', serviceType: 'Coworking Space', branchId: 102, branchName: 'Surabaya Timur', mitraName: 'PT SBY Office', revenue: 75000, paymentStatus: 'pending', bookingStatus: 'confirmed', duration: '1 Hari', date: '2025-10-17', roomNumber: null, adminPic: 'Admin Eko', bookingSource: 'online', paymentMethod: 'ewallet' },
-                    { id: 'ES-202-004', customerName: 'Dewi Lestari', customerEmail: 'dewi@event.com', customerPhone: '+62845678901', serviceType: 'Event Space', branchId: 202, branchName: 'Jakarta Barat', mitraName: 'PT JKT Workspace', revenue: 15000000, paymentStatus: 'expired', bookingStatus: 'cancelled', duration: '1 Hari', date: '2025-10-14', roomNumber: 'EVT-01', adminPic: 'Auto-booked', bookingSource: 'online', paymentMethod: 'va' },
-                    { id: 'VO-101-005', customerName: 'Eko Prasetyo', customerEmail: 'eko@virtual.com', customerPhone: '+62856789012', serviceType: 'Virtual Office', branchId: 101, branchName: 'Surabaya Center', mitraName: 'PT SBY Office', revenue: 1200000, paymentStatus: 'settlement', bookingStatus: 'completed', duration: '1 Tahun', date: '2025-09-01', roomNumber: null, adminPic: null, bookingSource: 'online', paymentMethod: 'va' },
-                    { id: 'MR-101-006', customerName: 'Rina Kusuma', customerEmail: 'rina@company.id', customerPhone: '+62867890123', serviceType: 'Meeting Room', branchId: 101, branchName: 'Surabaya Center', mitraName: 'PT SBY Office', revenue: 300000, paymentStatus: 'settlement', bookingStatus: 'confirmed', duration: '3 Jam', date: '2025-10-17', roomNumber: null, adminPic: 'Admin Budi', bookingSource: 'walk-in', paymentMethod: 'cash' },
-                    { id: 'SR-102-007', customerName: 'Hadi Saputra', customerEmail: 'hadi@tech.co', customerPhone: '+62878901234', serviceType: 'Sharing Room', branchId: 102, branchName: 'Surabaya Timur', mitraName: 'PT SBY Office', revenue: 2500000, paymentStatus: 'settlement', bookingStatus: 'occupied', duration: '1 Bulan', date: '2025-10-10', roomNumber: '306', adminPic: 'Admin Eko', bookingSource: 'online', paymentMethod: 'qris' },
-                    { id: 'MR-201-008', customerName: 'Lisa Anggraini', customerEmail: 'lisa@startup.io', customerPhone: '+62889012345', serviceType: 'Meeting Room', branchId: 201, branchName: 'Jakarta Selatan', mitraName: 'PT JKT Workspace', revenue: 400000, paymentStatus: 'pending', bookingStatus: 'confirmed', duration: '4 Jam', date: '2025-10-18', roomNumber: null, adminPic: null, bookingSource: 'online', paymentMethod: 'va' },
-                ];
+                // Data booking nyata dari server (read-only monitor)
+                this.allBookings = @json($bookings);
             },
 
             calculateStats() {
                 this.stats.total = this.allBookings.length;
-                this.stats.revenue = this.allBookings.reduce((sum, b) => sum + b.revenue, 0);
-                this.stats.pendingCount = this.allBookings.filter(b => b.paymentStatus === 'pending').length;
-                this.stats.activeCount = this.allBookings.filter(b => ['confirmed', 'occupied'].includes(b.bookingStatus)).length;
-                this.stats.cancelledCount = this.allBookings.filter(b => b.bookingStatus === 'cancelled').length;
+
+                const settlementList = this.allBookings.filter(b => (b.paymentStatus || '').toLowerCase() === 'settlement');
+                const pendingList = this.allBookings.filter(b => (b.paymentStatus || '').toLowerCase() === 'pending');
+                const expiredList = this.allBookings.filter(b => ['expired', 'expire', 'cancelled', 'cancel', 'failed'].includes(String(b.paymentStatus || '').toLowerCase()));
+
+                this.stats.revenue = settlementList.reduce((sum, b) => sum + (b.revenue || 0), 0);
+                this.stats.pendingRevenue = pendingList.reduce((sum, b) => sum + (b.revenue || 0), 0);
+                
+                this.stats.settlementCount = settlementList.length;
+                this.stats.pendingCount = pendingList.length;
+                this.stats.expiredCount = expiredList.length;
             },
 
             // --- FILTER LOGIC ---
@@ -848,38 +816,23 @@
             
             quickFilter(type) {
                 this.activeQuickFilter = type;
-                const today = new Date().toISOString().split('T')[0];
                 
                 // Reset status filters
                 this.filters.paymentStatus = '';
                 this.filters.bookingStatus = '';
+                this.setInitialDateRange();
                 
                 switch(type) {
                     case 'all':
-                        // Reset date range
-                        this.setInitialDateRange(); 
-                        break;
-                    case 'today':
-                        this.filters.startDate = today;
-                        this.filters.endDate = today;
-                        break;
-                    case 'this-week':
-                        const startOfWeek = new Date();
-                        startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
-                        this.filters.startDate = startOfWeek.toISOString().split('T')[0];
-                        this.filters.endDate = today;
                         break;
                     case 'pending':
                         this.filters.paymentStatus = 'pending';
-                        this.setInitialDateRange();
                         break;
-                    case 'need-assignment':
+                    case 'settlement':
                         this.filters.paymentStatus = 'settlement';
-                        this.setInitialDateRange();
                         break;
-                    case 'active':
-                        this.filters.bookingStatus = 'occupied';
-                        this.setInitialDateRange();
+                    case 'expired':
+                        this.filters.paymentStatus = 'expired';
                         break;
                 }
                 this.pagination.currentPage = 1;
@@ -938,7 +891,13 @@
                 }
                 
                 if (this.filters.paymentStatus) {
-                    filtered = filtered.filter(b => b.paymentStatus === this.filters.paymentStatus);
+                    const ps = this.filters.paymentStatus.toLowerCase();
+                    const expiredSet = ['expired', 'expire', 'cancelled', 'cancel', 'failed', 'deny'];
+                    filtered = filtered.filter(b => {
+                        const bs = String(b.paymentStatus || '').toLowerCase();
+                        // "expired" mewakili grup gagal/kedaluwarsa; status lain dicocokkan persis (trim/case-safe)
+                        return ps === 'expired' ? expiredSet.includes(bs) : bs === ps;
+                    });
                 }
                 
                 if (this.filters.bookingStatus) {
@@ -977,9 +936,11 @@
             getPaginatedBookings() {
                 const filtered = this.getFilteredBookings();
                 const totalItems = filtered.length;
-                const totalPages = Math.ceil(totalItems / this.pagination.perPage);
-                const startIndex = (this.pagination.currentPage - 1) * this.pagination.perPage;
-                const endIndex = Math.min(startIndex + this.pagination.perPage, totalItems);
+                const perPage = parseInt(this.pagination.perPage) || 25;
+                const currentPage = parseInt(this.pagination.currentPage) || 1;
+                const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+                const startIndex = (currentPage - 1) * perPage;
+                const endIndex = Math.min(startIndex + perPage, totalItems);
                 const items = filtered.slice(startIndex, endIndex);
 
                 return {
@@ -993,10 +954,9 @@
 
             getPaginationPages() {
                 const totalPages = this.getPaginatedBookings().totalPages;
-                const currentPage = this.pagination.currentPage;
+                const currentPage = parseInt(this.pagination.currentPage) || 1;
                 const pages = [];
                 
-                // Logika pagination untuk menampilkan halaman di sekitar halaman saat ini (maks 7)
                 let startPage = Math.max(1, currentPage - 3);
                 let endPage = Math.min(totalPages, currentPage + 3);
                 
@@ -1016,9 +976,9 @@
 
             changePage(page) {
                 const totalPages = this.getPaginatedBookings().totalPages;
-                if (page >= 1 && page <= totalPages) {
-                    this.pagination.currentPage = page;
-                    // Scroll ke atas tabel untuk pengalaman pengguna yang lebih baik
+                const pageNum = parseInt(page, 10);
+                if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= totalPages) {
+                    this.pagination.currentPage = pageNum;
                     window.scrollTo({ top: 0, behavior: 'smooth' }); 
                 }
             },
@@ -1030,11 +990,11 @@
             },
 
             openManualBookingModal() {
-                alert('Manual Booking Modal - To be implemented');
+                alert('Halaman ini read-only untuk Super Admin. Booking manual dilakukan oleh Admin Cabang.');
             },
 
             assignRoom(booking) {
-                alert(`Assign Room for: ${booking.id}\nCustomer: ${booking.customerName}`);
+                alert('Halaman ini read-only untuk Super Admin. Assign room dilakukan oleh Admin Cabang.');
             },
 
             assignRoomFromDetail() {
@@ -1043,15 +1003,7 @@
             },
 
             markAsCheckin(booking) {
-                if (confirm(`Mark booking ${booking.id} as checked-in?`)) {
-                    const index = this.allBookings.findIndex(b => b.id === booking.id);
-                    if (index !== -1) {
-                        this.allBookings[index].bookingStatus = 'occupied';
-                        alert('Booking marked as checked-in successfully!');
-                        // Gunakan $nextTick atau panggil fungsi ini jika Anda menggunakan data reaktif dari backend
-                        this.calculateStats(); 
-                    }
-                }
+                alert('Halaman ini read-only untuk Super Admin. Check-in dilakukan oleh Admin Cabang.');
             },
 
             printInvoice(booking) {
@@ -1063,11 +1015,7 @@
             },
 
             cancelBooking(booking) {
-                this.bookingToCancel = booking;
-                this.showCancelModal = true;
-                this.cancelReason = '';
-                this.processRefund = false;
-                this.cancelNotes = '';
+                alert('Halaman ini read-only untuk Super Admin. Pembatalan booking dilakukan oleh Admin Cabang.');
             },
 
             cancelBookingFromDetail() {

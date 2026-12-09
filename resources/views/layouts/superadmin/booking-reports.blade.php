@@ -21,23 +21,22 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">Report Type</label>
                     <select id="reportType" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="booking">Booking Report</option>
-                        <option value="revenue">Revenue Report</option>
-                        <option value="occupancy">Occupancy Report</option>
-                        <option value="customer">Customer Report</option>
-                        <option value="voucher">Voucher Report</option>
+                        <option value="revenue">Revenue Report →</option>
+                        <option value="occupancy">Occupancy Report →</option>
                     </select>
+                    <p class="text-[11px] text-gray-400 mt-1">Revenue &amp; Occupancy membuka halaman report khusus.</p>
                 </div>
 
                 {{-- Date Range From --}}
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">From Date</label>
-                    <input type="date" id="dateFrom" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value="2025-10-01">
+                    <input type="date" id="dateFrom" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                 </div>
 
                 {{-- Date Range To --}}
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">To Date</label>
-                    <input type="date" id="dateTo" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value="2025-10-17">
+                    <input type="date" id="dateTo" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                 </div>
 
                 {{-- Mitra Filter --}}
@@ -45,9 +44,6 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">Mitra</label>
                     <select id="mitraFilter" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">All Mitra</option>
-                        <option value="mitra-a">Mitra A - PT. ABC Corp</option>
-                        <option value="mitra-b">Mitra B - CV. XYZ Ltd</option>
-                        <option value="mitra-c">Mitra C - PT. DEF Inc</option>
                     </select>
                 </div>
 
@@ -56,10 +52,6 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">Branch</label>
                     <select id="branchFilter" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">All Branches</option>
-                        <option value="surabaya">Surabaya</option>
-                        <option value="jakarta">Jakarta</option>
-                        <option value="bandung">Bandung</option>
-                        <option value="bali">Bali</option>
                     </select>
                 </div>
 
@@ -68,12 +60,6 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">Service Type</label>
                     <select id="serviceFilter" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">All Services</option>
-                        <option value="meeting-room">Meeting Room</option>
-                        <option value="private-office">Private Office</option>
-                        <option value="sharing-room">Sharing Room</option>
-                        <option value="coworking-space">Coworking Space</option>
-                        <option value="virtual-office">Virtual Office</option>
-                        <option value="event-space">Event Space</option>
                     </select>
                 </div>
 
@@ -82,11 +68,9 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">Status</label>
                     <select id="statusSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">All Status</option>
-                        <option value="settlement">Settlement</option>
+                        <option value="settlement">Settlement (Lunas)</option>
                         <option value="pending">Pending</option>
-                        <option value="expired">Expired</option>
-                        <option value="cancelled">Cancelled</option>
-                        <option value="completed">Completed</option>
+                        <option value="expired">Expired / Gagal</option>
                     </select>
                 </div>
 
@@ -192,291 +176,233 @@
         <div class="border-t border-gray-200 p-4 md:p-6 bg-gray-50">
             <h3 class="text-sm font-semibold text-gray-900 mb-4">Download Options</h3>
             
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <button class="flex items-center justify-center px-4 py-3 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button id="dlExcel" class="flex items-center justify-center px-4 py-3 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                     </svg>
                     Download Excel
                 </button>
-                
-                <button class="flex items-center justify-center px-4 py-3 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 transition-colors">
+
+                <button id="dlPdf" class="flex items-center justify-center px-4 py-3 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 transition-colors">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
                     </svg>
                     Download PDF
                 </button>
-                
-                <button class="flex items-center justify-center px-4 py-3 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
+
+                <button id="dlCsv" class="flex items-center justify-center px-4 py-3 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                     </svg>
                     Download CSV
                 </button>
-                
-                <button class="flex items-center justify-center px-4 py-3 bg-gray-600 text-white rounded-lg text-sm font-medium hover:bg-gray-700 transition-colors">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path>
-                    </svg>
-                    Share Report
-                </button>
             </div>
+            <p class="text-xs text-gray-400 mt-3">Unduhan mengikuti filter yang sedang aktif.</p>
         </div>
     </div>
 </div>
 
 <script>
-    // Sample data untuk simulasi
-    const sampleData = [
-        { id: 'BK-001', customer: 'John Doe', branch: 'surabaya', service: 'meeting-room', date: '2025-10-15', amount: 'Rp 180,000', status: 'completed', mitra: 'mitra-a' },
-        { id: 'BK-002', customer: 'Jane Smith', branch: 'jakarta', service: 'private-office', date: '2025-10-15', amount: 'Rp 1,500,000', status: 'settlement', mitra: 'mitra-a' },
-        { id: 'BK-003', customer: 'Mike Johnson', branch: 'bandung', service: 'event-space', date: '2025-10-14', amount: 'Rp 850,000', status: 'pending', mitra: 'mitra-b' },
-        { id: 'BK-004', customer: 'Sarah Lee', branch: 'surabaya', service: 'coworking-space', date: '2025-10-14', amount: 'Rp 300,000', status: 'completed', mitra: 'mitra-a' },
-        { id: 'BK-005', customer: 'David Chen', branch: 'jakarta', service: 'virtual-office', date: '2025-10-13', amount: 'Rp 2,000,000', status: 'completed', mitra: 'mitra-c' },
-        { id: 'BK-006', customer: 'Lisa Wang', branch: 'bali', service: 'meeting-room', date: '2025-10-13', amount: 'Rp 200,000', status: 'completed', mitra: 'mitra-b' },
-        { id: 'BK-007', customer: 'Tom Brown', branch: 'surabaya', service: 'sharing-room', date: '2025-10-12', amount: 'Rp 500,000', status: 'settlement', mitra: 'mitra-a' },
-        { id: 'BK-008', customer: 'Anna Garcia', branch: 'jakarta', service: 'event-space', date: '2025-10-12', amount: 'Rp 1,200,000', status: 'cancelled', mitra: 'mitra-c' },
-        { id: 'BK-009', customer: 'Chris Wilson', branch: 'bandung', service: 'meeting-room', date: '2025-10-11', amount: 'Rp 150,000', status: 'completed', mitra: 'mitra-b' },
-        { id: 'BK-010', customer: 'Emma Davis', branch: 'bali', service: 'private-office', date: '2025-10-11', amount: 'Rp 1,800,000', status: 'completed', mitra: 'mitra-b' },
-        { id: 'BK-011', customer: 'Robert Taylor', branch: 'surabaya', service: 'coworking-space', date: '2025-10-10', amount: 'Rp 350,000', status: 'pending', mitra: 'mitra-a' },
-        { id: 'BK-012', customer: 'Maria Martinez', branch: 'jakarta', service: 'virtual-office', date: '2025-10-10', amount: 'Rp 2,200,000', status: 'settlement', mitra: 'mitra-c' },
-        { id: 'BK-013', customer: 'James Anderson', branch: 'bandung', service: 'meeting-room', date: '2025-10-09', amount: 'Rp 180,000', status: 'expired', mitra: 'mitra-b' },
-        { id: 'BK-014', customer: 'Linda Thomas', branch: 'bali', service: 'event-space', date: '2025-10-09', amount: 'Rp 900,000', status: 'completed', mitra: 'mitra-b' },
-        { id: 'BK-015', customer: 'Kevin White', branch: 'surabaya', service: 'sharing-room', date: '2025-10-08', amount: 'Rp 600,000', status: 'completed', mitra: 'mitra-a' }
-    ];
+    // ===== Data nyata dari controller =====
+    const allBookings = @json($bookings ?? []);
+    const mitraList   = @json($mitras ?? []);
+    const branchList  = @json($branches ?? []);
+    const serviceList = @json($services ?? []);
 
-    // State management
+    const EXPORT_URL   = "{{ route('superadmin.booking.reports.export') }}";
+    const REVENUE_URL  = "{{ route('superadmin.reports.revenue') }}";
+    const OCCUPANCY_URL= "{{ route('superadmin.reports.occupancy') }}";
+
+    const EXPIRED_SET = ['expired', 'expire', 'cancelled', 'cancel', 'failed', 'deny'];
+
     let currentPage = 1;
     let perPage = 10;
-    let filteredData = [...sampleData];
+    let filteredData = [...allBookings];
 
-    // Initialize
-    document.addEventListener('DOMContentLoaded', function() {
-        renderTable();
+    document.addEventListener('DOMContentLoaded', function () {
+        populateSelect('mitraFilter', mitraList);
+        populateSelect('branchFilter', branchList);
+        populateSelect('serviceFilter', serviceList);
         setupEventListeners();
+        applyFilters();
     });
 
+    function populateSelect(id, items) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        items.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v;
+            el.appendChild(opt);
+        });
+    }
+
     function setupEventListeners() {
-        // Report type change
         document.getElementById('reportType').addEventListener('change', handleReportTypeChange);
-        
-        // All filters
-        ['dateFrom', 'dateTo', 'mitraFilter', 'branchFilter', 'serviceFilter', 'statusSelect', 'paymentSelect'].forEach(id => {
-            const element = document.getElementById(id);
-            if (element) {
-                element.addEventListener('change', applyFilters);
-            }
+
+        ['dateFrom', 'dateTo', 'mitraFilter', 'branchFilter', 'serviceFilter', 'statusSelect'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', applyFilters);
         });
 
-        // Per page change
-        document.getElementById('perPageSelect').addEventListener('change', function() {
+        document.getElementById('perPageSelect').addEventListener('change', function () {
             perPage = parseInt(this.value);
             currentPage = 1;
             renderTable();
         });
 
-        // Reset button
         document.getElementById('resetBtn').addEventListener('click', resetFilters);
-
-        // Generate button
         document.getElementById('generateBtn').addEventListener('click', applyFilters);
 
-        // Pagination
         document.getElementById('prevBtn').addEventListener('click', () => {
-            if (currentPage > 1) {
-                currentPage--;
-                renderTable();
-            }
+            if (currentPage > 1) { currentPage--; renderTable(); }
+        });
+        document.getElementById('nextBtn').addEventListener('click', () => {
+            if (currentPage < Math.ceil(filteredData.length / perPage)) { currentPage++; renderTable(); }
         });
 
-        document.getElementById('nextBtn').addEventListener('click', () => {
-            const totalPages = Math.ceil(filteredData.length / perPage);
-            if (currentPage < totalPages) {
-                currentPage++;
-                renderTable();
-            }
-        });
+        // Downloads — ikut filter aktif
+        document.getElementById('dlExcel').addEventListener('click', () => downloadReport('excel'));
+        document.getElementById('dlPdf').addEventListener('click', () => downloadReport('pdf'));
+        document.getElementById('dlCsv').addEventListener('click', () => downloadReport('csv'));
     }
 
+    // Revenue & Occupancy punya halaman report khusus → alihkan.
     function handleReportTypeChange() {
-        const reportType = this.value;
-        const reportTitle = document.getElementById('reportTitle');
-        const statusFilter = document.getElementById('statusFilter');
-        const paymentFilter = document.getElementById('paymentFilter');
-        
-        const titles = {
-            'booking': 'Booking Report',
-            'revenue': 'Revenue Report',
-            'occupancy': 'Occupancy Report',
-            'customer': 'Customer Report',
-            'voucher': 'Voucher Report'
-        };
-        reportTitle.textContent = titles[reportType];
-        
-        if (reportType === 'revenue') {
-            statusFilter.classList.add('hidden');
-            paymentFilter.classList.remove('hidden');
-        } else {
-            statusFilter.classList.remove('hidden');
-            paymentFilter.classList.add('hidden');
-        }
-        
-        updateTableHeaders(reportType);
+        const t = this.value;
+        if (t === 'revenue') { window.location.href = REVENUE_URL; return; }
+        if (t === 'occupancy') { window.location.href = OCCUPANCY_URL; return; }
         applyFilters();
     }
 
+    function currentFilters() {
+        return {
+            dateFrom: document.getElementById('dateFrom').value,
+            dateTo:   document.getElementById('dateTo').value,
+            mitra:    document.getElementById('mitraFilter').value,
+            branch:   document.getElementById('branchFilter').value,
+            service:  document.getElementById('serviceFilter').value,
+            status:   document.getElementById('statusSelect').value,
+        };
+    }
+
     function applyFilters() {
-        const dateFrom = document.getElementById('dateFrom').value;
-        const dateTo = document.getElementById('dateTo').value;
-        const mitra = document.getElementById('mitraFilter').value;
-        const branch = document.getElementById('branchFilter').value;
-        const service = document.getElementById('serviceFilter').value;
-        const status = document.getElementById('statusSelect').value;
-
-        filteredData = sampleData.filter(item => {
-            let match = true;
-
-            if (dateFrom && item.date < dateFrom) match = false;
-            if (dateTo && item.date > dateTo) match = false;
-            if (mitra && item.mitra !== mitra) match = false;
-            if (branch && item.branch !== branch) match = false;
-            if (service && item.service !== service) match = false;
-            if (status && item.status !== status) match = false;
-
-            return match;
+        const f = currentFilters();
+        filteredData = allBookings.filter(item => {
+            if (f.dateFrom && (item.date || '') < f.dateFrom) return false;
+            if (f.dateTo && (item.date || '') > f.dateTo) return false;
+            if (f.mitra && item.mitraName !== f.mitra) return false;
+            if (f.branch && item.branchName !== f.branch) return false;
+            if (f.service && item.serviceType !== f.service) return false;
+            if (f.status) {
+                const s = (item.paymentStatus || '').toLowerCase();
+                const match = f.status === 'expired' ? EXPIRED_SET.includes(s) : s === f.status;
+                if (!match) return false;
+            }
+            return true;
         });
-
         currentPage = 1;
         updateStats();
         renderTable();
     }
 
     function resetFilters() {
-        document.getElementById('dateFrom').value = '2025-10-01';
-        document.getElementById('dateTo').value = '2025-10-17';
-        document.getElementById('mitraFilter').value = '';
-        document.getElementById('branchFilter').value = '';
-        document.getElementById('serviceFilter').value = '';
-        document.getElementById('statusSelect').value = '';
-        document.getElementById('paymentSelect').value = '';
+        ['dateFrom', 'dateTo', 'mitraFilter', 'branchFilter', 'serviceFilter', 'statusSelect'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
         document.getElementById('reportType').value = 'booking';
-        
-        filteredData = [...sampleData];
-        currentPage = 1;
-        updateStats();
-        renderTable();
-        handleReportTypeChange.call(document.getElementById('reportType'));
+        applyFilters();
+    }
+
+    function formatRupiah(v) {
+        return 'Rp ' + Number(v || 0).toLocaleString('id-ID');
     }
 
     function updateStats() {
-        const completed = filteredData.filter(d => d.status === 'completed').length;
-        const totalAmount = filteredData.length * 500000; // Simulasi
+        const settlement = filteredData.filter(d => (d.paymentStatus || '').toLowerCase() === 'settlement');
+        const pending = filteredData.filter(d => (d.paymentStatus || '').toLowerCase() === 'pending');
+        const revenue = settlement.reduce((sum, d) => sum + (d.revenue || 0), 0);
 
-        document.getElementById('stat1Value').textContent = filteredData.length;
-        document.getElementById('stat2Value').textContent = completed;
-        document.getElementById('stat3Value').textContent = `Rp ${(totalAmount / 1000000).toFixed(1)}M`;
-        document.getElementById('totalRecords').textContent = filteredData.length;
+        setText('stat1Value', filteredData.length);   setText('stat1Label', 'Total Bookings');
+        setText('stat2Value', settlement.length);      setText('stat2Label', 'Settlement (Lunas)');
+        setText('stat3Value', formatRupiah(revenue));  setText('stat3Label', 'Revenue (Settlement)');
+        setText('stat4Value', pending.length);         setText('stat4Label', 'Pending');
+        setText('totalRecords', filteredData.length);
+    }
+
+    function setText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    }
+
+    function statusBadge(status) {
+        const s = (status || '').toLowerCase();
+        const map = {
+            settlement: 'bg-green-100 text-green-800',
+            pending: 'bg-yellow-100 text-yellow-800',
+        };
+        const cls = map[s] || 'bg-red-100 text-red-800';
+        const label = s ? s.charAt(0).toUpperCase() + s.slice(1) : '-';
+        return `<span class="inline-flex px-2 py-1 text-xs font-medium rounded-full ${cls}">${label}</span>`;
+    }
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     }
 
     function renderTable() {
-        const tableBody = document.getElementById('tableBody');
+        const body = document.getElementById('tableBody');
         const start = (currentPage - 1) * perPage;
-        const end = start + perPage;
-        const pageData = filteredData.slice(start, end);
+        const pageData = filteredData.slice(start, start + perPage);
 
-        const statusColors = {
-            'completed': 'bg-green-100 text-green-800',
-            'settlement': 'bg-blue-100 text-blue-800',
-            'pending': 'bg-yellow-100 text-yellow-800',
-            'cancelled': 'bg-red-100 text-red-800',
-            'expired': 'bg-gray-100 text-gray-800'
-        };
-
-        const branchNames = {
-            'surabaya': 'Surabaya',
-            'jakarta': 'Jakarta',
-            'bandung': 'Bandung',
-            'bali': 'Bali'
-        };
-
-        const serviceNames = {
-            'meeting-room': 'Meeting Room',
-            'private-office': 'Private Office',
-            'sharing-room': 'Sharing Room',
-            'coworking-space': 'Coworking Space',
-            'virtual-office': 'Virtual Office',
-            'event-space': 'Event Space'
-        };
-
-        const mitraNames = {
-            'mitra-a': 'Mitra A - PT. ABC',
-            'mitra-b': 'Mitra B - CV. XYZ',
-            'mitra-c': 'Mitra C - PT. DEF'
-        };
-
-        tableBody.innerHTML = pageData.map(item => `
-            <tr class="hover:bg-gray-50 transition-colors">
-                <td class="px-3 py-3 text-sm font-medium text-gray-900">${item.id}</td>
-                <td class="px-3 py-3 text-sm text-gray-700">${item.customer}</td>
-                <td class="px-3 py-3 text-sm text-gray-700">${mitraNames[item.mitra]}</td>
-                <td class="px-3 py-3 text-sm text-gray-700">${branchNames[item.branch]}</td>
-                <td class="px-3 py-3 text-sm text-gray-700">${serviceNames[item.service]}</td>
-                <td class="px-3 py-3 text-sm text-gray-700">${item.date}</td>
-                <td class="px-3 py-3 text-sm text-gray-700">${item.amount}</td>
-                <td class="px-3 py-3">
-                    <span class="inline-flex px-2 py-1 text-xs font-medium rounded-full ${statusColors[item.status]}">
-                        ${item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                    </span>
-                </td>
-            </tr>
-        `).join('');
-
+        if (pageData.length === 0) {
+            body.innerHTML = `<tr><td colspan="8" class="px-3 py-8 text-center text-sm text-gray-400">Tidak ada data untuk filter ini.</td></tr>`;
+        } else {
+            body.innerHTML = pageData.map(item => `
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-3 py-3 text-sm font-medium text-indigo-600">${esc(item.id)}</td>
+                    <td class="px-3 py-3 text-sm text-gray-700">${esc(item.customerName)}</td>
+                    <td class="px-3 py-3 text-sm text-gray-700">${esc(item.mitraName)}</td>
+                    <td class="px-3 py-3 text-sm text-gray-700">${esc(item.branchName)}</td>
+                    <td class="px-3 py-3 text-sm text-gray-700">${esc(item.serviceType)}</td>
+                    <td class="px-3 py-3 text-sm text-gray-700">${esc(item.date)}</td>
+                    <td class="px-3 py-3 text-sm font-semibold text-gray-900">${formatRupiah(item.revenue)}</td>
+                    <td class="px-3 py-3">${statusBadge(item.paymentStatus)}</td>
+                </tr>
+            `).join('');
+        }
         renderPagination();
     }
 
     function renderPagination() {
-        const totalPages = Math.ceil(filteredData.length / perPage);
-        const start = (currentPage - 1) * perPage + 1;
-        const end = Math.min(start + perPage - 1, filteredData.length);
+        const totalPages = Math.max(1, Math.ceil(filteredData.length / perPage));
+        const start = filteredData.length ? (currentPage - 1) * perPage + 1 : 0;
+        const end = Math.min(currentPage * perPage, filteredData.length);
 
-        document.getElementById('paginationInfo').textContent = 
+        document.getElementById('paginationInfo').textContent =
             `Showing ${start}-${end} of ${filteredData.length} records`;
 
         document.getElementById('prevBtn').disabled = currentPage === 1;
-        document.getElementById('nextBtn').disabled = currentPage === totalPages;
+        document.getElementById('nextBtn').disabled = currentPage >= totalPages;
 
-        const pageNumbers = document.getElementById('pageNumbers');
         let pages = [];
-
         if (totalPages <= 5) {
             pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+        } else if (currentPage <= 3) {
+            pages = [1, 2, 3, 4, '...', totalPages];
+        } else if (currentPage >= totalPages - 2) {
+            pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
         } else {
-            if (currentPage <= 3) {
-                pages = [1, 2, 3, 4, '...', totalPages];
-            } else if (currentPage >= totalPages - 2) {
-                pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-            } else {
-                pages = [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
-            }
+            pages = [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
         }
 
-        pageNumbers.innerHTML = pages.map(page => {
-            if (page === '...') {
-                return '<span class="px-3 py-1.5 text-sm text-gray-500">...</span>';
-            }
-            const isActive = page === currentPage;
-            return `
-                <button 
-                    class="px-3 py-1.5 border rounded text-sm font-medium transition-colors ${
-                        isActive 
-                            ? 'bg-blue-600 text-white border-blue-600' 
-                            : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                    }"
-                    onclick="goToPage(${page})"
-                >
-                    ${page}
-                </button>
-            `;
+        document.getElementById('pageNumbers').innerHTML = pages.map(p => {
+            if (p === '...') return '<span class="px-3 py-1.5 text-sm text-gray-500">...</span>';
+            const active = p === currentPage;
+            const cls = active ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50';
+            return `<button class="px-3 py-1.5 border rounded text-sm font-medium transition-colors ${cls}" onclick="goToPage(${p})">${p}</button>`;
         }).join('');
     }
 
@@ -485,66 +411,11 @@
         renderTable();
     }
 
-    function updateTableHeaders(reportType) {
-        const tableHeader = document.getElementById('tableHeader');
-        const headers = {
-            'booking': [
-                { name: 'Booking ID', width: '10%' },
-                { name: 'Customer', width: '15%' },
-                { name: 'Mitra', width: '12%' },
-                { name: 'Branch', width: '10%' },
-                { name: 'Service', width: '15%' },
-                { name: 'Date', width: '10%' },
-                { name: 'Amount', width: '13%' },
-                { name: 'Status', width: '15%' }
-            ],
-            'revenue': [
-                { name: 'Date', width: '12%' },
-                { name: 'Mitra', width: '15%' },
-                { name: 'Branch', width: '12%' },
-                { name: 'Service', width: '15%' },
-                { name: 'Bookings', width: '10%' },
-                { name: 'Gross Revenue', width: '12%' },
-                { name: 'Discount', width: '12%' },
-                { name: 'Net Revenue', width: '12%' }
-            ],
-            'occupancy': [
-                { name: 'Room No', width: '10%' },
-                { name: 'Service', width: '15%' },
-                { name: 'Mitra', width: '12%' },
-                { name: 'Branch', width: '10%' },
-                { name: 'Occupancy %', width: '12%' },
-                { name: 'Bookings', width: '12%' },
-                { name: 'Revenue', width: '15%' },
-                { name: 'Avg Duration', width: '14%' }
-            ],
-            'customer': [
-                { name: 'Customer Name', width: '15%' },
-                { name: 'Email', width: '18%' },
-                { name: 'Mitra', width: '12%' },
-                { name: 'Branch', width: '10%' },
-                { name: 'Total Bookings', width: '12%' },
-                { name: 'Total Spent', width: '12%' },
-                { name: 'Last Booking', width: '11%' },
-                { name: 'Type', width: '10%' }
-            ],
-            'voucher': [
-                { name: 'Voucher Code', width: '15%' },
-                { name: 'Type', width: '12%' },
-                { name: 'Discount', width: '12%' },
-                { name: 'Used', width: '10%' },
-                { name: 'Limit', width: '10%' },
-                { name: 'Revenue Impact', width: '15%' },
-                { name: 'Branch', width: '12%' },
-                { name: 'Status', width: '14%' }
-            ]
-        };
-        
-        const headerHTML = headers[reportType].map(h => 
-            `<th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: ${h.width}">${h.name}</th>`
-        ).join('');
-        
-        tableHeader.innerHTML = headerHTML;
+    function downloadReport(format) {
+        const f = currentFilters();
+        const params = new URLSearchParams({ format });
+        Object.entries(f).forEach(([k, v]) => { if (v) params.append(k, v); });
+        window.location.href = EXPORT_URL + '?' + params.toString();
     }
 </script>
 @endsection

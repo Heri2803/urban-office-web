@@ -534,33 +534,74 @@ class CustomerMessageController extends Controller
         
         // Format response
         $formattedMessages = $messages->map(function($message) use ($user) {
-            return [
-                'id' => $message->id,
-                'sender_id' => $message->sender_id,
-                'receiver_id' => $message->receiver_id,
-                'message' => $message->message,
-                'attachment' => $message->attachment,
-                'attachment_name' => $message->attachment_name,
-                'attachment_size' => $message->attachment_size,
-                'attachment_mime' => $message->attachment_mime,
-                'attachment_url' => $message->getAttachmentUrl(),
-                'is_read' => $message->is_read,
-                'read_at' => $message->read_at,
-                'created_at' => $message->created_at->toISOString(),
-                'updated_at' => $message->updated_at->toISOString(),
-                'sender' => $message->sender ? [
-                    'id' => $message->sender->id,
-                    'name' => $message->sender->name,
-                    'role' => $message->sender->role
-                ] : null,
-                'receiver' => $message->receiver ? [
-                    'id' => $message->receiver->id,
-                    'name' => $message->receiver->name,
-                    'role' => $message->receiver->role
-                ] : null,
-                // Tambahkan flag untuk styling
-                'is_me' => $message->sender_id == $user->id
-            ];
+            try {
+                // Initialize dengan nilai default
+                $attachmentUrl = null;
+
+                // Debug: Log message attachment
+                \Log::info('Processing message attachment', [
+                    'message_id' => $message->id,
+                    'attachment_field' => $message->attachment,
+                    'is_null' => is_null($message->attachment),
+                    'is_empty' => empty($message->attachment),
+                    'is_string' => is_string($message->attachment)
+                ]);
+
+                // Hanya proses jika attachment ada dan valid
+                if ($message->attachment && is_string($message->attachment) && trim($message->attachment) !== '') {
+                    $filename = basename($message->attachment);
+
+                    \Log::info('Basename result', [
+                        'original' => $message->attachment,
+                        'filename' => $filename,
+                        'route' => route('serve.attachment', ['filename' => $filename])
+                    ]);
+
+                    // Generate URL
+                    $attachmentUrl = route('serve.attachment', ['filename' => $filename]);
+                }
+
+                return [
+                    'id' => $message->id,
+                    'sender_id' => $message->sender_id,
+                    'receiver_id' => $message->receiver_id,
+                    'message' => $message->message,
+                    'attachment' => $message->attachment,
+                    'attachment_name' => $message->attachment_name,
+                    'attachment_size' => $message->attachment_size,
+                    'attachment_mime' => $message->attachment_mime,
+                    'attachment_url' => $attachmentUrl,
+                    'is_read' => $message->is_read,
+                    'read_at' => $message->read_at,
+                    'created_at' => $message->created_at->toISOString(),
+                    'updated_at' => $message->updated_at->toISOString(),
+                    'sender' => $message->sender ? [
+                        'id' => $message->sender->id,
+                        'name' => $message->sender->name,
+                        'role' => $message->sender->role
+                    ] : null,
+                    'receiver' => $message->receiver ? [
+                        'id' => $message->receiver->id,
+                        'name' => $message->receiver->name,
+                        'role' => $message->receiver->role
+                    ] : null,
+                    'is_me' => $message->sender_id == $user->id
+                ];
+
+            } catch (\Exception $e) {
+                \Log::error('Error processing message in map', [
+                    'message_id' => $message->id,
+                    'error' => $e->getMessage()
+                ]);
+
+                // Return minimal data tanpa attachment_url
+                return [
+                    'id' => $message->id,
+                    'message' => $message->message,
+                    'attachment_url' => null,
+                    'error' => 'Processing error'
+                ];
+            }
         });
         
         $unreadCount = $messages->where('receiver_id', $user->id)
@@ -599,6 +640,8 @@ class CustomerMessageController extends Controller
         ], 500);
     }
 }
+
+
     public function checkUpdates(Request $request)
 {
     \Log::info('🔍 checkUpdates START', [
@@ -710,4 +753,97 @@ class CustomerMessageController extends Controller
         ], 500);
     }
 }
+
+
+public function getLocationsWithTransactions()
+{
+    try {
+        $userId = auth()->id();
+
+        \Log::info('=== getLocationsWithTransactions START ===');
+        \Log::info('User ID: ' . $userId);
+
+        // METHOD 1: Query yang PASTI mengembalikan transactions
+        $results = \DB::select("
+            SELECT
+                l.id as location_id,
+                l.name as location_name,
+                l.address as location_address,
+                t.id as transaction_id,
+                t.order_id,
+                t.status,
+                t.nama_lengkap as customer_name,
+                t.phone,
+                t.created_at
+            FROM transactions t
+            INNER JOIN locations l ON l.id = t.location_id
+            WHERE t.user_id = ?
+            ORDER BY l.name, t.created_at DESC
+        ", [$userId]);
+
+        \Log::info('Raw query results count: ' . count($results));
+
+        if (empty($results)) {
+            \Log::info('No transactions found for user');
+            return response()->json([
+                'success' => true,
+                'locations' => [],
+                'total' => 0,
+                'message' => 'Belum ada transaksi'
+            ]);
+        }
+
+        // Group results by location
+        $grouped = [];
+        foreach ($results as $row) {
+            $locationId = $row->location_id;
+
+            if (!isset($grouped[$locationId])) {
+                $grouped[$locationId] = [
+                    'id' => $locationId,
+                    'name' => $row->location_name,
+                    'address' => $row->location_address,
+                    'transactions' => []  // ✅ PASTIKAN ADA ARRAY KOSONG
+                ];
+            }
+
+            // Add transaction to location
+            $grouped[$locationId]['transactions'][] = [
+                'id' => $row->transaction_id,
+                'order_id' => $row->order_id,
+                'status' => $row->status,
+                'customer_name' => $row->customer_name,
+                'phone' => $row->phone,
+                'created_at' => $row->created_at
+            ];
+        }
+
+        // Convert to indexed array
+        $locations = array_values($grouped);
+
+        \Log::info('Grouped locations: ' . count($locations));
+        \Log::info('=== getLocationsWithTransactions END ===');
+
+        return response()->json([
+            'success' => true,
+            'locations' => $locations,
+            'total' => count($locations),
+            'debug' => [
+                'user_id' => $userId,
+                'raw_results' => count($results),
+                'grouped_locations' => count($locations),
+                'has_transactions' => true
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Log::error('ERROR: ' . $e->getMessage());
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Error: ' . $e->getMessage()
+        ], 500);
+    }
+}
+
 }

@@ -1,5 +1,5 @@
 <?php
-// app/Console/Commands/GenerateMonthlyTaxReports.php
+// app/Console/Commands/GenerateMonthlyTaxReport.php
 
 namespace App\Console\Commands;
 

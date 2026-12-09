@@ -68,10 +68,37 @@
                         
                         <div class="flex justify-between items-center gap-2">
                             <div>
-                                <input type="file" @change="previewNewAttachment" accept="image/*" class="hidden" id="newAttachment">
+                                <input type="file"
+                                   @change="previewNewAttachment"
+                                   accept="image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                   class="hidden"
+                                   id="newAttachment">
                                 <label for="newAttachment" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 cursor-pointer transition-colors">
-                                    <i class="fas fa-image text-gray-600 text-sm"></i>
+                                    <i class="fas fa-paperclip text-gray-600 text-sm"></i>
                                 </label>
+                                <div x-show="newFile" class="mt-2">
+                                    <div class="relative inline-block">
+
+                                        <!-- Image preview -->
+                                        <template x-if="newPreviewUrl">
+                                            <img :src="newPreviewUrl" class="h-12 w-12 object-cover rounded border-2 border-gray-300">
+                                        </template>
+
+                                        <!-- File preview (PDF/Word/Excel) -->
+                                        <template x-if="!newPreviewUrl && newFile">
+                                            <div class="h-12 w-12 rounded border-2 border-gray-300 flex flex-col items-center justify-center"
+                                                 :class="getFilePreviewBg(newFile)">
+                                                <i :class="getFilePreviewIcon(newFile)" class="text-lg"></i>
+                                            </div>
+                                        </template>
+
+                                        <button @click="removeNewPreview" type="button"
+                                                class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center">
+                                            <i class="fas fa-times" style="font-size:9px"></i>
+                                        </button>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-1 truncate max-w-32" x-text="newFile ? newFile.name : ''"></p>
+                                </div>
                             </div>
                             <button @click="sendNewMessage" 
                                     :disabled="!selectedUserId || !newMessage.trim()" 
@@ -158,15 +185,16 @@
                     <!-- Button Actions -->
                     <div class="flex items-center gap-2">
                         <input type="file" 
-                            @change="previewBroadcastAttachment" 
-                            accept="image/*" 
-                            class="hidden" 
-                            id="broadcastAttachment">
+                           @change="previewBroadcastAttachment"
+                           accept="image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                           class="hidden"
+                           id="broadcastAttachment">
                         <label for="broadcastAttachment" 
-                            class="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-lg hover:border-amber-500 hover:bg-amber-50 cursor-pointer transition-colors text-sm gap-2">
-                            <i class="fas fa-image text-gray-600"></i>
-                            <span>Gambar</span>
+                               class="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-lg hover:border-amber-500 hover:bg-amber-50 cursor-pointer transition-colors text-sm gap-2">
+                            <i class="fas fa-paperclip text-gray-600"></i>
+                            <span>Lampiran</span>
                         </label>
+
                         <button @click="sendBroadcast" 
                                 :disabled="!broadcastMessage.trim()" 
                                 :class="!broadcastMessage.trim() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-orange-300'"
@@ -249,23 +277,22 @@
                                 <!-- Attachment -->
                                 <div x-show="msg.attachment" class="mt-2">
                                     <a :href="msg.attachment" 
-                                    target="_blank" 
-                                    class="block"
-                                    @click.prevent="msg.is_image ? previewImage(msg.attachment) : null">
+                                       target="_blank"
+                                       class="block"
+                                       @click.prevent="msg.is_image ? previewImage(msg.attachment) : null">
                                         
                                         <!-- UNTUK GAMBAR -->
                                         <div x-show="msg.is_image" 
                                             class="rounded-lg overflow-hidden bg-gray-50 border border-gray-200 group cursor-pointer">
                                             
-                                            <!-- Container dengan batasan maksimal -->
                                             <div class="relative" 
                                                 :class="{
-                                                    'max-w-xs': msg.image_width > msg.image_height,  // Landscape
-                                                    'max-w-sm': msg.image_width === msg.image_height, // Square
-                                                    'max-w-xs': msg.image_width < msg.image_height   // Portrait
+                                                    'max-w-xs': msg.image_width > msg.image_height,
+                                                    'max-w-sm': msg.image_width === msg.image_height,
+                                                    'max-w-xs': msg.image_width < msg.image_height
                                                 }">
                                                 
-                                                <!-- Loading Skeleton (tampil saat gambar loading) -->
+                                                <!-- Loading Skeleton -->
                                                 <div x-show="!msg.image_loaded" 
                                                     class="absolute inset-0 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse rounded-lg"></div>
                                                 
@@ -276,21 +303,8 @@
                                                     :class="{'opacity-0': !msg.image_loaded, 'opacity-100': msg.image_loaded}"
                                                     @load="msg.image_loaded = true"
                                                     loading="lazy">
-                                                    
-                                                    <!-- Optional: Untuk dapatkan dimensi asli gambar -->
-                                                    <x-init="if (msg.is_image) {
-                                                        const img = new Image();
-                                                        img.onload = function() {
-                                                            if (!msg.image_width) {
-                                                                msg.image_width = this.width;
-                                                                msg.image_height = this.height;
-                                                                msg.aspect_ratio = this.width / this.height;
-                                                            }
-                                                        };
-                                                        img.src = msg.attachment;
-                                                    }">
                                                 
-                                                <!-- Overlay untuk preview -->
+                                                <!-- Overlay Preview -->
                                                 <div class="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
                                                     <div class="bg-black/70 text-white px-3 py-1 rounded-full text-sm">
                                                         <i class="fas fa-expand mr-1"></i> Preview
@@ -298,7 +312,7 @@
                                                 </div>
                                             </div>
                                             
-                                            <!-- Caption kecil di bawah gambar (jika ada) -->
+                                            <!-- Caption -->
                                             <div x-show="msg.attachment_name && msg.attachment_name !== 'image.png'" 
                                                 class="text-xs text-gray-500 mt-1 px-2 pb-1 truncate">
                                                 <i class="fas fa-image mr-1"></i>
@@ -306,19 +320,36 @@
                                             </div>
                                         </div>
                                         
-                                        <!-- UNTUK FILE NON-GAMBAR -->
+                                        <!-- UNTUK FILE NON-GAMBAR (PDF / Word / Excel) -->
                                         <div x-show="!msg.is_image" 
                                             class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors group">
-                                            <div class="w-10 h-10 bg-gradient-to-br from-orange-400 to-orange-500 rounded-lg flex items-center justify-center flex-shrink-0">
-                                                <i class="fas fa-file text-white"></i>
+
+                                            <!-- Icon dinamis berdasarkan attachment_type -->
+                                            <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                                                :class="{
+                                                    'bg-red-500':     msg.attachment_type === 'pdf',
+                                                    'bg-blue-500':    msg.attachment_type === 'word',
+                                                    'bg-emerald-500': msg.attachment_type === 'excel',
+                                                    'bg-orange-400':  !msg.attachment_type
+                                                }">
+                                                <i class="text-white text-sm"
+                                                   :class="msg.attachment_icon || 'fas fa-file'"></i>
                                             </div>
+
+                                            <!-- File Info -->
                                             <div class="flex-1 min-w-0">
                                                 <div class="text-sm font-medium text-gray-800 truncate" 
-                                                    x-text="msg.attachment_name"></div>
-                                                <div class="text-xs text-gray-500" 
-                                                    x-text="msg.file_size ? formatFileSize(msg.file_size) : 'File'"></div>
+                                                     x-text="msg.attachment_name || 'File'"></div>
+                                                <div class="text-xs text-gray-500 flex items-center gap-1">
+                                                    <span x-text="msg.attachment_size || ''"></span>
+                                                    <span x-show="msg.attachment_type"
+                                                          class="uppercase font-medium"
+                                                          x-text="msg.attachment_type ? '· ' + msg.attachment_type : ''"></span>
+                                                </div>
                                             </div>
-                                            <div class="text-orange-500 opacity-0 group-hover:opacity-100 transition-opacity">
+
+                                            <!-- Download Icon -->
+                                            <div class="text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                                                 <i class="fas fa-download"></i>
                                             </div>
                                         </div>
@@ -331,8 +362,22 @@
                                            x-text="msg.time_ago"></small>
                                     <span x-show="msg.is_sender && msg.is_edited" 
                                           class="text-xs opacity-75 italic">(diedit)</span>
+
+                                    <!-- Status icon -->
                                     <span x-show="msg.is_sender" class="ml-1">
-                                        <i class="fas fa-check text-xs opacity-75"></i>
+                                        <!-- Sending spinner -->
+                                        <span x-show="msg.is_sending">
+                                            <i class="fas fa-circle-notch fa-spin text-xs opacity-75"></i>
+                                        </span>
+                                        <!-- Failed -->
+                                        <span x-show="msg.is_failed && !msg.is_sending"
+                                              :title="msg.fail_reason">
+                                            <i class="fas fa-exclamation-circle text-xs text-red-500"></i>
+                                        </span>
+                                        <!-- Sent -->
+                                        <span x-show="!msg.is_sending && !msg.is_failed">
+                                            <i class="fas fa-check text-xs opacity-75"></i>
+                                        </span>
                                     </span>
                                 </div>
                             </div>
@@ -449,10 +494,18 @@
                     </button> -->
 
                     <!-- Attachment Button -->
-                    <input type="file" @change="previewReplyAttachment" accept="image/*" class="hidden" id="replyAttachment">
+                    <input type="file"
+                       @change="previewReplyAttachment"
+                       accept="image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                       class="hidden"
+                       id="replyAttachment">
 
                     <label for="replyAttachment"
                         class="w-10 h-10 rounded-full flex items-center justify-center bg-orange-500 text-white cursor-pointer hover:bg-orange-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.4 6.4a6 6 0 008.486 8.486L20.5 13" />
+                        </svg>
+                    </label>
 
                         <!-- PAPERCLIP ICON -->
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -466,26 +519,39 @@
                 <!-- Message Input -->
                 <div class="flex-1 relative">
                     <textarea x-model="replyMessage" 
-                            @keydown.enter.prevent="sendReply" 
-                            class="w-full px-4 py-3 border border-gray-300 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-transparent resize-none" 
-                            placeholder="Ketik pesan..." 
-                            rows="1"
-                            x-ref="replyTextarea"></textarea>
+                        @keydown.enter.prevent="if(!$event.shiftKey) sendReply()"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-transparent resize-none"
+                        placeholder="Ketik pesan... (Shift+Enter untuk baris baru)"
+                        rows="1"
+                        x-ref="replyTextarea"></textarea>
+
                     
-                    <!-- Preview Image -->
-                    <div x-show="replyPreviewUrl" 
-                        class="absolute -top-16 left-0 bg-white p-2 rounded-lg shadow-lg border">
+                    <!-- Preview Attachment (Image & File) -->
+                    <div x-show="replyPreviewUrl || replyFile"
+                         class="absolute -top-20 left-0 bg-white p-2 rounded-lg shadow-lg border">
                         <div class="relative">
-                            <img :src="replyPreviewUrl" alt="Preview" class="rounded w-20 h-20 object-cover">
+
+                            <!-- Preview jika image -->
+                            <template x-if="replyPreviewUrl">
+                                <img :src="replyPreviewUrl" alt="Preview" class="rounded w-20 h-20 object-cover">
+                            </template>
+
+                            <!-- Preview jika file (PDF/Word/Excel) -->
+                            <template x-if="!replyPreviewUrl && replyFile">
+                                <div class="w-20 h-20 rounded flex flex-col items-center justify-center gap-1"
+                                     :class="getFilePreviewBg(replyFile)">
+                                    <i :class="getFilePreviewIcon(replyFile)" class="text-2xl"></i>
+                                    <span class="text-xs text-center px-1 truncate w-full text-center"
+                                          x-text="replyFile.name.length > 10 ? replyFile.name.substring(0,10) + '...' : replyFile.name">
+                                    </span>
+                                </div>
+                            </template>
 
                             <button @click="removeReplyPreview" 
                                     class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center">
-                                
-                                <!-- SMALL X ICON -->
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                                 </svg>
-
                             </button>
                         </div>
                     </div>
@@ -554,6 +620,7 @@ function messageManager() {
         users: [],
         conversations: [],
         messages: [],
+        attachmentBaseUrl: '/storage/serve-attachment/',
         selectedConversationId: null,
         selectedConversation: null,
         selectedUserId: '',
@@ -576,6 +643,12 @@ function messageManager() {
         editMessageText: '',
         deletingMessageId: null,
         
+        fixUrlQuick(attachment) {
+            if (!attachment) return '';
+            const filename = attachment.includes('/') ? attachment.split('/').pop() : attachment;
+            return this.attachmentBaseUrl + filename;
+        },
+
         // Initialize
         async init() {
             await this.loadUsers();
@@ -588,7 +661,6 @@ function messageManager() {
             try {
                 console.log('Loading users...');
                 
-                // Tambahkan cache busting
                 const url = '/admin/messages/users?' + new Date().getTime();
                 
                 const response = await fetch(url, {
@@ -678,27 +750,304 @@ function messageManager() {
         },
 
         // Load messages for selected conversation
-        async loadMessages(userId) {
+        async loadMessages(userId, options = {}) {
+            const { force = false, skipGuard = false } = options;
+
+            // 🎯 GUARD: Skip jika sudah loading ATAU sama user TAPI hanya jika tidak force/skipGuard
+            if (!skipGuard && !force) {
+                if (this.isLoadingMessages) {
+                    console.log('⏸️  Skipping load - already loading');
+                    return;
+                }
+
+                // 🆕 PERBAIKAN: Cek jika sama user TAPI messages masih kosong
+                if (this.currentLoadingUserId === userId && this.messages.length > 0) {
+                    console.log('⏸️  Already loaded, skipping');
+                    return;
+                }
+            }
+
             try {
-                this.isLoading = true;
+                console.log(`📨 Loading messages for user ${userId}...`);
+
+                this.isLoadingMessages = true;
+                this.currentLoadingUserId = userId;
+
                 const response = await fetch(`/admin/messages/conversation/${userId}`);
                 const data = await response.json();
                 
                 if (data.success) {
-                    this.messages = data.messages || [];
+                    console.log('🔍 DEBUG - First message with attachment:');
+                    const msgWithAttachment = data.messages?.find(m => m.attachment);
+                    if (msgWithAttachment) {
+                        console.log('Attachment raw:', msgWithAttachment.attachment);
+                        console.log('Type:', typeof msgWithAttachment.attachment);
+                        console.log('Fixed URL:', this.getAttachmentUrl(msgWithAttachment.attachment));
+                    }
+
+                    // Process messages dengan getAttachmentUrl
+                    const processedMessages = (data.messages || []).map((msg, index) => {
+                        const processedMsg = { ...msg };
+
+                        processedMsg.image_loaded = false;
+                        processedMsg.image_error = false;
+
+                        if (processedMsg.attachment) {
+                            console.log(`\n📊 Message ${index + 1} attachment analysis:`);
+                            console.log('  Raw:', processedMsg.attachment);
+                            console.log('  Filename:', processedMsg.attachment.split('/').pop());
+
+                            processedMsg.original_attachment = processedMsg.attachment;
+                            processedMsg.attachment = this.getAttachmentUrl(processedMsg.attachment);
+
+                            const imagePattern = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i;
+                            processedMsg.is_image = imagePattern.test(processedMsg.attachment);
+
+                            console.log('  Final URL:', processedMsg.attachment);
+                            console.log('  Is image:', processedMsg.is_image);
+                        } else {
+                            processedMsg.is_image = false;
+                        }
+
+                        return processedMsg;
+                    });
+
+                    this.messages = processedMessages;
+                    console.log(`✅ Successfully loaded ${this.messages.length} messages`);
+
                     this.$nextTick(() => this.scrollToBottom());
-                } else {
-                    this.messages = [];
-                    console.error('Error loading messages:', data.message);
                 }
             } catch (error) {
-                console.error('Error loading messages:', error);
+                console.error('❌ Error loading messages:', error);
                 this.messages = [];
             } finally {
-                this.isLoading = false;
+                this.isLoadingMessages = false;
+            }
+        },
+
+        setupImageHandlers() {
+            // Global image error handler
+            document.addEventListener('error', (e) => {
+                if (e.target.tagName === 'IMG' && e.target.dataset.messageId) {
+                    const messageId = parseInt(e.target.dataset.messageId);
+                    const msg = this.messages.find(m => m.id === messageId);
+                    if (msg) {
+                        console.log(`❌ Image error for message ${messageId}:`, e.target.src);
+                        msg.image_error = true;
+                        msg.image_loaded = false;
+                    }
+                }
+            }, true);
+        },
+
+        // Update image state safely - NEW FUNCTION
+        updateImageState(messageId, state) {
+            const msgIndex = this.messages.findIndex(m => m.id === messageId);
+            if (msgIndex !== -1) {
+                // 🎯 Create new object untuk reactivity
+                const updatedMsg = { ...this.messages[msgIndex] };
+                updatedMsg.image_loaded = state === 'loaded';
+                updatedMsg.image_error = state === 'error';
+
+                // Update array dengan cara reactive
+                this.messages = [
+                    ...this.messages.slice(0, msgIndex),
+                    updatedMsg,
+                    ...this.messages.slice(msgIndex + 1)
+                ];
             }
         },
         
+        getAttachmentUrl(attachment) {
+            if (!attachment || typeof attachment !== 'string') {
+                console.log('⚠️ Invalid attachment:', attachment);
+                return '';
+            }
+
+            console.log('🔍 Input:', attachment);
+
+            // 1. EKSTRAK FILENAME DARI SEMUA FORMAT
+            let filename = '';
+
+            if (attachment.includes('/')) {
+                // Ambil bagian terakhir dari path
+                const parts = attachment.split('/');
+                filename = parts[parts.length - 1];
+            } else {
+                filename = attachment;
+            }
+
+            // Bersihkan query parameters
+            filename = filename.split('?')[0].split('#')[0];
+
+            console.log('📝 Pure filename:', filename);
+
+            // 2. TENTUKAN BASE URL BERDASARKAN FILENAME PATTERN
+            let baseUrl = '';
+
+            // 🎯 POLA 1: "1768384320_astrobot.jpeg" (timestamp_nama)
+            // → Ini dari user biasa, pakai /serve-attachment/
+            if (/^\d{10,}_.+\.(jpg|jpeg|png|gif|webp)$/i.test(filename)) {
+                console.log('✅ Pattern 1: Timestamp_filename (User biasa)');
+                baseUrl = 'https://my.urbanoffice.co.id/serve-attachment/';
+            }
+            // 🎯 POLA 2: "message_1768447667_69685eb3acaba.jpeg" (message_timestamp_random)
+            // → Ini dari admin messages, pakai /serve-attachment/
+            else if (filename.startsWith('message_') && filename.includes('_')) {
+                console.log('✅ Pattern 2: Message_timestamp_random (Admin messages)');
+                baseUrl = 'https://my.urbanoffice.co.id/serve-attachment/';
+            }
+            // 🎯 POLA 3: Format lain → Coba dari mailsData pattern
+            else {
+                console.log('✅ Pattern 3: Default (Mails/Transaksi system)');
+                baseUrl = 'https://my.urbanoffice.co.id/message-attachments/';
+            }
+
+            const finalUrl = baseUrl + filename;
+            console.log('✅ Final URL:', finalUrl);
+
+            // 3. TEST URL (debug only)
+            if (console) {
+                const testImg = new Image();
+                testImg.onload = () => console.log('🟢 URL should work');
+                testImg.onerror = () => console.log('🔴 URL might fail');
+                testImg.src = finalUrl;
+            }
+
+            return finalUrl;
+        },
+
+        fixAttachmentUrl(attachmentPath) {
+            if (!attachmentPath) return '';
+
+            console.log('🔍 Original attachment from DB:', attachmentPath);
+
+            // Jika sudah URL lengkap dengan storage path yang salah, kita perlu fix
+            if (attachmentPath.includes('storage/message-attachments')) {
+                console.log('🔄 Detected wrong storage URL, fixing...');
+
+                // Extract filename dari URL
+                const urlParts = attachmentPath.split('/');
+                const filename = urlParts[urlParts.length - 1];
+
+                // Generate URL yang benar
+                const correctBaseUrl = 'https://my.urbanoffice.co.id/serve-attachment/';
+                const fixedUrl = correctBaseUrl + filename;
+
+                console.log('✅ Converted to correct URL:', fixedUrl);
+                return fixedUrl;
+            }
+
+            // 🆕 FORMAT BARU: "message_timestamp_random.jpg"
+            if (attachmentPath.startsWith('message_')) {
+                console.log('🆕 Detected new filename format');
+                const correctBaseUrl = 'https://my.urbanoffice.co.id/serve-attachment/';
+                return correctBaseUrl + attachmentPath;
+            }
+
+            // Jika sudah URL serve-attachment, return as-is
+            if (attachmentPath.includes('serve-attachment')) {
+                return attachmentPath;
+            }
+
+            // Default: tambahkan base URL
+            const baseUrl = 'https://my.urbanoffice.co.id/serve-attachment/';
+            return baseUrl + attachmentPath;
+        },
+
+        handleImageError(msg) {
+            console.error('❌ Image failed to load:', msg.attachment);
+            msg.image_error = true;
+            msg.image_loaded = false;
+
+            // Optional: Coba alternative URL
+            if (msg.original_attachment) {
+                console.log('🔄 Original path:', msg.original_attachment);
+
+                // Coba URL alternatif jika perlu
+                const altUrl = this.getAlternativeUrl(msg.original_attachment);
+                if (altUrl && altUrl !== msg.attachment) {
+                    console.log('🔄 Trying alternative URL:', altUrl);
+
+                    // Tunggu 500ms lalu coba load lagi dengan URL alternatif
+                    setTimeout(() => {
+                        msg.attachment = altUrl;
+                        msg.image_error = false;
+                        msg.image_loaded = false;
+                    }, 500);
+                }
+            }
+        },
+
+        getAlternativeUrl(originalPath) {
+            if (!originalPath) return '';
+
+            // Extract filename
+            const filename = originalPath.includes('/')
+                ? originalPath.split('/').pop()
+                : originalPath;
+
+            // Coba beberapa kemungkinan base URL
+            const baseUrls = [
+                '/storage/serve-attachment/',
+                'https://my.urbanoffice.co.id/storage/serve-attachment/',
+                '/storage/serve-attachment/',
+                '/public/storage/serve-attachment/'
+            ];
+
+            // Return URL pertama yang mungkin benar
+            for (const baseUrl of baseUrls) {
+                const testUrl = baseUrl + filename;
+                console.log('🧪 Testing URL:', testUrl);
+                return testUrl; // Kembalikan untuk testing
+            }
+
+            return '';
+        },
+
+        previewImage(url) {
+            if (!url) {
+                this.dispatchToast('Tidak ada gambar untuk dipreview', 'warning');
+                return;
+            }
+
+            console.log('🖼️ Previewing image:', url);
+
+            // Buat modal untuk preview
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="relative max-w-4xl max-h-[90vh]">
+                    <button class="absolute -top-10 right-0 text-white hover:text-gray-300">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                    <img src="${url}"
+                         alt="Preview"
+                         class="max-w-full max-h-[80vh] object-contain"
+                         onerror="this.onerror=null; this.src='data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\" viewBox=\"0 0 400 300\"><rect width=\"400\" height=\"300\" fill=\"%23f3f4f6\"/><text x=\"50%\" y=\"50%\" text-anchor=\"middle\" dy=\".3em\" font-family=\"Arial\" font-size=\"16\" fill=\"%239ca3af\">Gambar tidak dapat dimuat</text></svg>'">
+                </div>
+            `;
+
+            // Tambahkan ke body
+            document.body.appendChild(modal);
+
+            // Close modal saat klik
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal || e.target.closest('button')) {
+                    document.body.removeChild(modal);
+                }
+            });
+
+            // Close dengan ESC key
+            const closeModal = (e) => {
+                if (e.key === 'Escape') {
+                    document.body.removeChild(modal);
+                    document.removeEventListener('keydown', closeModal);
+                }
+            };
+            document.addEventListener('keydown', closeModal);
+        },
+
         // Select conversation
         async selectConversation(userId) {
             console.log('🎯 selectConversation called with userId:', userId);
@@ -792,14 +1141,47 @@ function messageManager() {
                 return;
             }
             
+            // 🎯 1. SIMPAN DATA SEBELUM DIKIRIM
+            const messageText = this.replyMessage.trim();
+            const attachmentFile = this.replyFile;
+            const previewUrl = this.replyPreviewUrl;
+
+            // 🎯 2. OPTIMISTIC UPDATE: Tampilkan pesan langsung di UI
+            const tempMessage = {
+                id: 'temp_' + Date.now(),
+                message: messageText,
+                is_sender: true,
+                created_at: new Date().toISOString(),
+                time_ago: 'Mengirim...',
+                attachment: previewUrl,
+                attachment_name: attachmentFile?.name,
+                attachment_type: attachmentFile ? this.resolveAttachmentType(attachmentFile.type) : null, // ← BARU
+                attachment_icon: attachmentFile ? this.getFilePreviewIcon(attachmentFile) : null,          // ← BARU
+                is_image: attachmentFile?.type?.startsWith('image/') || false,
+                image_loaded: !!previewUrl,
+                image_error: false,
+                is_sending: true
+            };
+
+            // Tambahkan ke messages array
+            this.messages = [...this.messages, tempMessage];
+
+            // 🎯 3. CLEAR INPUT SETELAH TAMPIL DI UI
+            this.replyMessage = '';
+            this.replyFile = null;
+            this.replyPreviewUrl = null;
+
+            // Scroll ke bawah untuk lihat pesan baru
+            this.scrollToBottom();
+
+            // 🎯 4. KIRIM KE SERVER (background process)
             const formData = new FormData();
-            formData.append('message', this.replyMessage.trim());
-            if (this.replyFile) {
-                formData.append('attachment', this.replyFile);
+            formData.append('message', messageText);
+            if (attachmentFile) {
+                formData.append('attachment', attachmentFile);
             }
             
             const replyUrl = `/admin/messages/send/${this.selectedConversationId}`;
-            console.log('🌐 Replying to URL:', replyUrl);
             
             try {
                 const response = await fetch(replyUrl, {
@@ -810,28 +1192,109 @@ function messageManager() {
                     }
                 });
                 
-                console.log('📡 Reply response status:', response.status);
-                
                 const data = await response.json();
                 console.log('📦 Reply response data:', data);
                 
                 if (data.success) {
-                    this.replyMessage = '';
-                    this.removeReplyPreview();
-                    await this.loadMessages(this.selectedConversationId);
-                    await this.loadConversations();
-                    this.scrollToBottom();
-                    this.dispatchToast('Pesan terkirim!', 'success');
-                } else {
-                    console.error('❌ Reply failed:', data.message);
+                // 🎯 5. UPDATE DENGAN DATA ASLI DARI SERVER
+                this.updateTempMessage(tempMessage.id, data.data);
+
+                // 🆕 FORCE REFRESH MESSAGES UNTUK DAPATKAN DATA TERBARU
+                setTimeout(async () => {
+                    await this.loadMessages(this.selectedConversationId, {
+                        force: true,
+                        skipGuard: true
+                    });
+                }, 500);
+
+                // Refresh conversations list
+                await this.refreshConversationsQuick();
+
+                this.dispatchToast('Pesan terkirim!', 'success');
+            } else {
+                    // 🎯 6. JIKA GAGAL, TANDAI PESAN SEBAGAI GAGAL
+                    this.markMessageAsFailed(tempMessage.id, data.message);
                     this.dispatchToast('Gagal mengirim pesan: ' + data.message, 'error');
                 }
             } catch (error) {
                 console.error('❌ Error sending reply:', error);
+                // 🎯 7. JIKA ERROR, TANDAI PESAN SEBAGAI GAGAL
+                this.markMessageAsFailed(tempMessage.id, 'Network error');
                 this.dispatchToast('Gagal mengirim pesan', 'error');
             }
         },
         
+        updateTempMessage(tempId, serverData) {
+            const messageIndex = this.messages.findIndex(m => m.id === tempId);
+            if (messageIndex !== -1) {
+                const updatedMessages = [...this.messages];
+
+                console.log('🔍 updateTempMessage - Server data:', {
+                    id: serverData.id,
+                    attachment: serverData.attachment,
+                    type: typeof serverData.attachment,
+                    filename: serverData.attachment?.split('/').pop()
+                });
+
+                // Process attachment URL
+                let attachmentUrl = null;
+                if (serverData.attachment) {
+                    attachmentUrl = this.getAttachmentUrl(serverData.attachment);
+                    console.log('✅ Processed attachment URL:', attachmentUrl);
+
+                    // Test the URL immediately
+                    const testImage = new Image();
+                    testImage.onload = () => console.log('🟢 URL works!', attachmentUrl);
+                    testImage.onerror = () => console.log('🔴 URL fails!', attachmentUrl);
+                    testImage.src = attachmentUrl;
+                }
+
+                updatedMessages[messageIndex] = {
+                    id: serverData.id || tempId,
+                    message: serverData.message,
+                    is_sender: true,
+                    created_at: serverData.created_at || new Date().toISOString(),
+                    time_ago: 'Baru saja',
+                    attachment: attachmentUrl,
+                    attachment_name: serverData.attachment_name,
+                    is_image: serverData.attachment ? /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(serverData.attachment) : false,
+                    image_loaded: false,
+                    image_error: false,
+                    original_attachment: serverData.attachment,
+                    is_sending: false
+                };
+
+                this.messages = updatedMessages;
+                console.log('✅ Message updated with server data');
+            }
+        },
+
+        markMessageAsFailed(tempId, errorMessage) {
+            const messageIndex = this.messages.findIndex(m => m.id === tempId);
+            if (messageIndex !== -1) {
+                const updatedMessages = [...this.messages];
+                updatedMessages[messageIndex] = {
+                    ...updatedMessages[messageIndex],
+                    is_sending: false,
+                    is_failed: true,
+                    fail_reason: errorMessage || 'Gagal mengirim'
+                };
+                this.messages = updatedMessages;
+            }
+        },
+
+        async refreshConversationsQuick() {
+            try {
+                const response = await fetch('/admin/messages/conversations');
+                const data = await response.json();
+                if (data.success) {
+                    this.conversations = data.conversations;
+                }
+            } catch (error) {
+                console.error('Error refreshing conversations:', error);
+            }
+        },
+
         // Send broadcast
         async sendBroadcast() {
             if (!this.broadcastMessage.trim()) {
@@ -973,20 +1436,76 @@ function messageManager() {
         
         handleFilePreview(event, type) {
             const file = event.target.files[0];
-            if (file && file.type.startsWith('image/')) {
-                if (type === 'new') {
-                    this.newFile = file;
-                    this.newPreviewUrl = URL.createObjectURL(file);
-                } else if (type === 'reply') {
-                    this.replyFile = file;
-                    this.replyPreviewUrl = URL.createObjectURL(file);
-                } else if (type === 'broadcast') {
-                    this.broadcastFile = file;
-                    this.broadcastPreviewUrl = URL.createObjectURL(file);
-                }
-            } else {
-                this.dispatchToast('Hanya file gambar yang diizinkan', 'warning');
+            if (!file) return;
+
+            // Validasi MIME type
+            const allowedMimes = [
+                'image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp',
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ];
+
+            if (!allowedMimes.includes(file.type)) {
+                this.dispatchToast('Format file tidak didukung. Gunakan: JPG, PNG, PDF, DOC, DOCX, XLS, XLSX', 'warning');
+                event.target.value = ''; // Reset input
+                return;
             }
+
+            // Validasi ukuran — max 5MB
+            const maxSize = 5 * 1024 * 1024;
+            if (file.size > maxSize) {
+                this.dispatchToast('Ukuran file maksimal 5MB', 'warning');
+                event.target.value = ''; // Reset input
+                return;
+            }
+
+            // Set file dan preview URL (hanya untuk image)
+            const isImage = file.type.startsWith('image/');
+            const previewUrl = isImage ? URL.createObjectURL(file) : null;
+
+            if (type === 'new') {
+                this.newFile = file;
+                this.newPreviewUrl = previewUrl;
+            } else if (type === 'reply') {
+                this.replyFile = file;
+                this.replyPreviewUrl = previewUrl;
+            } else if (type === 'broadcast') {
+                this.broadcastFile = file;
+                this.broadcastPreviewUrl = previewUrl;
+            }
+        },
+
+        // Helper: icon class berdasarkan tipe file
+        getFilePreviewIcon(file) {
+            if (!file) return 'fas fa-file text-gray-500';
+            if (file.type === 'application/pdf') return 'fas fa-file-pdf text-red-500';
+            if (file.type.includes('word') || file.type.includes('msword')) return 'fas fa-file-word text-blue-500';
+            if (file.type.includes('excel') || file.type.includes('spreadsheet')) return 'fas fa-file-excel text-emerald-500';
+            if (file.type.startsWith('image/')) return 'fas fa-image text-green-500';
+            return 'fas fa-file text-gray-500';
+        },
+
+        // Helper: background color berdasarkan tipe file
+        getFilePreviewBg(file) {
+            if (!file) return 'bg-gray-100';
+            if (file.type === 'application/pdf') return 'bg-red-50';
+            if (file.type.includes('word') || file.type.includes('msword')) return 'bg-blue-50';
+            if (file.type.includes('excel') || file.type.includes('spreadsheet')) return 'bg-emerald-50';
+            if (file.type.startsWith('image/')) return 'bg-green-50';
+            return 'bg-gray-100';
+        },
+
+        // Mirror dari Message::resolveAttachmentType() di PHP
+        resolveAttachmentType(mimeType) {
+            if (!mimeType) return null;
+            if (mimeType.startsWith('image/')) return 'image';
+            if (mimeType === 'application/pdf') return 'pdf';
+            if (mimeType.includes('word') || mimeType.includes('msword')) return 'word';
+            if (mimeType.includes('excel') || mimeType.includes('spreadsheet')) return 'excel';
+            return null;
         },
         
         removeNewPreview() {

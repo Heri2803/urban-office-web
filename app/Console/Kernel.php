@@ -9,8 +9,9 @@ class Kernel extends ConsoleKernel
 {
     protected $commands = [
         \App\Console\Commands\GenerateMonthlyTaxReport::class,
-        \App\Console\Commands\UpdateExpiredPromosCommand::class,
+        \App\Console\Commands\ExpireStalePendingTransactions::class,
     ];
+
     /**
      * Define the application's command schedule.
      */
@@ -22,8 +23,20 @@ class Kernel extends ConsoleKernel
         // Generate reports baru setiap bulan
         $schedule->command('tax:generate-monthly')->monthlyOn(1, '02:00');
 
-        // Update status rooms setiap menit
         $schedule->command('rooms:update-status')->everyMinute();
+
+        // ← TAMBAH: tandai pending yang sesi pembayarannya kedaluwarsa → expire.
+        // Jaring pengaman bila webhook Midtrans tidak sampai. Tiap 5 menit cukup
+        // (QRIS ±15 menit); ruangan tak akan terblokir oleh checkout terbengkalai.
+        $schedule->command('transactions:expire-stale')
+                 ->everyFiveMinutes()
+                 ->withoutOverlapping()
+                 ->appendOutputTo(storage_path('logs/expire-stale-scheduler.log'));
+
+        $schedule->command('contracts:update-expired')
+                 ->hourly()
+                 ->withoutOverlapping()
+                 ->appendOutputTo(storage_path('logs/contract-expiry-scheduler.log'));
 
         // ── PROMO STATUS AUTO-UPDATE ──────────────────────────────────────────
         // Jalankan setiap jam untuk update promo expired/upcoming/reactivate

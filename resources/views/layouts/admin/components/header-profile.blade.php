@@ -3,6 +3,20 @@
 @php
     $user = auth()->user();
     $initial = strtoupper(substr($user->name ?? 'A', 0, 1));
+
+    // Format label role
+    $roleName = match(strtolower($user->role ?? '')) {
+        'superadmin' => 'Super Admin',
+        'finance'    => 'Finance Admin',
+        'admin'      => 'Admin Cabang',
+        'mitra'      => 'Mitra',
+        default      => ucfirst($user->role ?? 'Admin'),
+    };
+
+    // Nama cabang jika admin cabang
+    $branchName = ($user && $user->role === 'admin' && $user->location) 
+        ? $user->location->name 
+        : null;
 @endphp
 
 <div x-data="{ openProfileDropdown: false }" class="px-3 md:px-4 py-3 bg-white rounded-xl shadow-sm">
@@ -35,8 +49,8 @@
                     <p class="text-sm font-medium text-gray-800 leading-tight">
                         {{ $user->name ?? 'Administrator' }}
                     </p>
-                    <p class="text-xs text-gray-500 leading-tight">
-                        Admin
+                    <p class="text-xs text-orange-600 font-medium leading-tight">
+                        {{ $roleName }}{{ $branchName ? ' - ' . str_replace('Urban Office - ', '', $branchName) : '' }}
                     </p>
                 </div>
 
@@ -81,9 +95,22 @@
                  class="absolute right-0 mt-1 w-56 bg-white rounded-xl shadow-xl ring-1 ring-black/5 overflow-hidden z-50">
                 
                 {{-- User Info --}}
-                <div class="px-3 py-2 bg-gradient-to-r from-orange-500 to-indigo-600 text-white">
-                    <p class="text-sm font-semibold leading-tight">{{ $user->name ?? 'Administrator' }}</p>
-                    <p class="text-xs opacity-90 leading-tight mt-0.5">{{ $user->email ?? 'admin@email.com' }}</p>
+                <div class="px-3 py-2.5 bg-gradient-to-r from-orange-500 to-indigo-600 text-white">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-semibold leading-tight truncate">{{ $user->name ?? 'Administrator' }}</p>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-white/25 rounded shrink-0">
+                            {{ $roleName }}
+                        </span>
+                    </div>
+                    <p class="text-xs opacity-90 leading-tight mt-1 truncate">{{ $user->email ?? 'admin@email.com' }}</p>
+                    @if($branchName)
+                        <div class="mt-1.5 pt-1.5 border-t border-white/20 flex items-center text-[11px] text-orange-100">
+                            <svg class="w-3 h-3 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                            </svg>
+                            <span class="truncate font-medium">{{ $branchName }}</span>
+                        </div>
+                    @endif
                 </div>
 
                 {{-- Menu Items --}}

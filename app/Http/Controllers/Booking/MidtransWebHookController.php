@@ -61,11 +61,31 @@ class MidtransWebHookController extends Controller
             return response()->json(['message' => 'Transaksi tidak ditemukan'], 404);
         }
 
+        if (app(\App\Services\PrivateOffice\LeaseService::class)->handles($transaction)) {
+            if (!isset($payload['gross_amount']) || (int) round((float) $payload['gross_amount']) !== (int) $transaction->gross_amount) {
+                return response()->json(['message' => 'Nominal pembayaran tidak sesuai'], 422);
+            }
+            if ($this->isSettlement((string) $transactionStatus, $fraudStatus)) {
+                DB::transaction(function () use ($transaction, $payload) {
+                    $transaction->forceFill(['status' => 'settlement', 'payment_type' => $payload['payment_type'] ?? $transaction->payment_type])->saveQuietly();
+                    $transaction->invoice?->update(['status' => 'settlement']);
+                    app(\App\Services\PrivateOffice\LeaseService::class)->settle($transaction);
+                }, 3);
+            } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'], true)) {
+                // A late failure notification must never downgrade received payment.
+                Transaction::withoutGlobalScopes()->whereKey($transaction->id)->where('status', '!=', 'settlement')->update(['status' => $transactionStatus]);
+                if ($transaction->fresh()->status !== 'settlement') { $transaction->invoice?->update(['status' => 'expired']); }
+            }
+            return response()->json(['message' => 'OK']);
+        }
+
         // 3. Proses berdasarkan status
         if ($this->isSettlement($transactionStatus, $fraudStatus)) {
             $this->handleSettlement($transaction, $payload);
         } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'])) {
             $this->handleCancel($transaction, $transactionStatus);
+        } elseif ($transactionStatus === 'pending') {
+            $this->handlePending($transaction, $payload);
         }
 
         return response()->json(['message' => 'OK'], 200);
@@ -76,23 +96,54 @@ class MidtransWebHookController extends Controller
      */
     private function handleSettlement(Transaction $transaction, array $payload): void
     {
-        // Guard: skip jika sudah settlement sebelumnya
-        if ($transaction->status === 'settlement') {
-            Log::info("[Midtrans] {$transaction->order_id} sudah settlement, skip duplikat.");
-            return;
-        }
-
         DB::transaction(function () use ($transaction, $payload) {
+            $locked = Transaction::withoutGlobalScopes()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            // Guard idempotensi dalam row lock: skip jika sudah settlement sebelumnya
+            if (!$locked || $locked->status === 'settlement') {
+                Log::info("[Midtrans] {$transaction->order_id} sudah settlement, skip duplikat.");
+                return;
+            }
+
+            $previousStatus = $locked->status;
+
+            // ── Pastikan Invoice record sudah ada SEBELUM update status ke settlement,
+            //    agar listener CreateContractOnSettlement selalu menemukan relasi invoice. ──
+            $invoice = $this->ensureInvoiceExists($locked);
+            $locked->setRelation('invoice', $invoice);
+
+            // Anti voucher double-spend pada late settlement Cafe Order yang sempat dibatalkan
+            $lateCanceledCafeVoucher = in_array($previousStatus, ['cancel', 'expire', 'deny'], true)
+                && $locked->room_type === 'Cafe Order'
+                && (int) ($locked->bonus_discount ?? 0) > 0
+                && \Illuminate\Support\Facades\Schema::hasTable('cafe_voucher_claims')
+                && !\App\Models\CafeVoucherClaim::where('cafe_transaction_id', $locked->id)
+                    ->whereIn('status', ['pending', 'confirmed'])
+                    ->exists();
+
+            if ($lateCanceledCafeVoucher) {
+                $locked->status = 'settlement';
+                $locked->payment_type = $payload['payment_type'] ?? $locked->payment_type;
+                $locked->transaction_time = $payload['settlement_time'] ?? now();
+                $locked->cafe_kitchen_status = 'reconciliation_needed';
+                $locked->saveQuietly();
+                $invoice->update(['status' => 'settlement']);
+                Log::critical('[Midtrans] Late settlement on canceled/expired discounted Cafe Order — flagged for Finance reconciliation', [
+                    'transaction_id' => $locked->id,
+                    'order_id'       => $locked->order_id,
+                ]);
+                return;
+            }
 
             // ── Update status transaksi ──
-            $transaction->update([
+            $locked->update([
                 'status'           => 'settlement',
-                'payment_type'     => $payload['payment_type'] ?? $transaction->payment_type,
+                'payment_type'     => $payload['payment_type'] ?? $locked->payment_type,
                 'transaction_time' => $payload['settlement_time'] ?? now(),
             ]);
-
-            // ── Buat atau update Invoice record ──
-            $invoice = $this->ensureInvoiceExists($transaction);
 
             // ── Update status invoice ke settlement ──
             $invoice->update(['status' => 'settlement']);
@@ -104,24 +155,24 @@ class MidtransWebHookController extends Controller
             // ── Generate PDF & simpan ke storage ──
             try {
                 // Refresh relasi invoice setelah update
-                $transaction->setRelation('invoice', $invoice);
+                $locked->setRelation('invoice', $invoice);
 
-                $pdfUrl = $this->pdfService->generateAndStore($transaction);
+                $pdfUrl = $this->pdfService->generateAndStore($locked);
 
                 Log::info("[Invoice] PDF dibuat", ['url' => $pdfUrl]);
 
                 // ── Kirim WA ke customer ──
-                $sent = $this->waService->sendInvoice($transaction, $invoice, $pdfUrl);
+                $sent = $this->waService->sendInvoice($locked, $invoice, $pdfUrl);
 
                 Log::info("[WA] Status pengiriman", [
-                    'order_id' => $transaction->order_id,
+                    'order_id' => $locked->order_id,
                     'sent'     => $sent ? 'Berhasil' : 'Gagal',
                 ]);
 
             } catch (\Exception $e) {
                 // Jangan throw exception agar status transaksi tetap tersimpan
                 Log::error('[Invoice/WA] Error saat generate/kirim: ' . $e->getMessage(), [
-                    'order_id' => $transaction->order_id,
+                    'order_id' => $locked->order_id,
                     'trace'    => $e->getTraceAsString(),
                 ]);
             }
@@ -140,14 +191,64 @@ class MidtransWebHookController extends Controller
         }
 
         // Buat invoice baru dengan format nomor yang sudah ada di model
-        $invoiceNumber = Invoice::generateNumber($transaction);
+        try {
+            $invoiceNumber = Invoice::generateNumber($transaction);
+        } catch (\Throwable $e) {
+            $invoiceNumber = $transaction->order_id . '/INV/' . now()->format('Ymd') . '/' . $transaction->id;
+        }
 
         return Invoice::create([
             'invoice_number' => $invoiceNumber,
             'transaction_id' => $transaction->id,
             'status'         => 'settlement',
-            'created_by'     => null, // null = dibuat otomatis oleh sistem
+            'created_by'     => $transaction->created_by
+                ?? auth()->id()
+                ?? $transaction->user_id
+                ?? \App\Models\User::where('role', 'admin')->value('id')
+                ?? \App\Models\User::value('id'),
         ]);
+    }
+
+    /**
+     * Handle notifikasi PENDING (mis. VA/QRIS sudah dibuat, menunggu dibayar).
+     *
+     * Tujuan utama: perketat `expired_at` ke expiry metode yang dipilih user
+     * (mis. QRIS ~15 menit) supaya ruangan bisa bebas lebih cepat tanpa menunggu
+     * window sesi Snap penuh (24 jam). Tidak mengubah status (tetap 'pending').
+     */
+    private function handlePending(Transaction $transaction, array $payload): void
+    {
+        // Abaikan bila transaksi sudah final (settlement/expire/cancel).
+        if ($transaction->status !== 'pending') {
+            return;
+        }
+
+        $updates = [];
+
+        if (!empty($payload['payment_type'])) {
+            $updates['payment_type'] = $payload['payment_type'];
+        }
+
+        if (!empty($payload['expiry_time'])) {
+            try {
+                $methodExpiry = \Carbon\Carbon::parse($payload['expiry_time'], 'Asia/Jakarta');
+
+                // Hanya perketat (majukan), jangan mundurkan melewati sesi Snap.
+                if (is_null($transaction->expired_at) || $methodExpiry->lt($transaction->expired_at)) {
+                    $updates['expired_at'] = $methodExpiry;
+                }
+            } catch (\Exception $e) {
+                Log::warning('[Midtrans Webhook] Gagal parse expiry_time', [
+                    'order_id'    => $transaction->order_id,
+                    'expiry_time' => $payload['expiry_time'],
+                ]);
+            }
+        }
+
+        if (!empty($updates)) {
+            $transaction->update($updates);
+            Log::info("[Midtrans] Pending {$transaction->order_id} diperbarui", $updates);
+        }
     }
 
     /**
@@ -155,14 +256,26 @@ class MidtransWebHookController extends Controller
      */
     private function handleCancel(Transaction $transaction, string $status): void
     {
-        $transaction->update(['status' => $status]);
+        DB::transaction(function () use ($transaction, $status) {
+            $locked = Transaction::withoutGlobalScopes()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
 
-        // Update status invoice juga jika ada
-        if ($transaction->invoice) {
-            $transaction->invoice->update(['status' => $status]);
-        }
+            // Jangan pernah menurunkan status transaksi yang sudah settlement
+            if (!$locked || $locked->status === 'settlement') {
+                return;
+            }
 
-        Log::info("[Midtrans] Transaksi {$transaction->order_id} status: {$status}");
+            $locked->update(['status' => $status]);
+
+            // Update status invoice juga jika ada
+            if ($locked->invoice) {
+                $locked->invoice->update(['status' => $status]);
+            }
+
+            Log::info("[Midtrans] Transaksi {$locked->order_id} status: {$status}");
+        });
     }
 
     /**
@@ -174,7 +287,9 @@ class MidtransWebHookController extends Controller
         $orderId     = $payload['order_id'] ?? '';
         $statusCode  = $payload['status_code'] ?? '';
         $grossAmount = $payload['gross_amount'] ?? '';
-        $serverKey   = config('services.midtrans.server_key');
+        $serverKey   = config('services.midtrans.server_key') ?: config('midtrans.server_key');
+
+        if (!$serverKey) { return false; }
 
         $expected = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
 

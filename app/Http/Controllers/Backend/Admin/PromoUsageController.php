@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend\Admin;
 
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Http\Controllers\Controller;
 use App\Models\Promo;
 use App\Models\PromoUsage;
@@ -13,6 +14,8 @@ use Carbon\Carbon;
 
 class PromoUsageController extends Controller
 {
+    use ScopesByLocation;
+
     /**
      * Display the promo usage report page.
      */
@@ -20,8 +23,12 @@ class PromoUsageController extends Controller
     {
         // For the dropdown filters on frontend
         $promos = Promo::select('id', 'name', 'code')->orderBy('name', 'asc')->get();
-        // Remove `where('is_active', true)` because locations table doesn't have it
-        $locations = Location::select('id', 'name')->get();
+        
+        $locationsQuery = Location::select('id', 'name');
+        if (!$this->canBypassLocation()) {
+            $locationsQuery->where('id', optional(auth()->user())->location_id);
+        }
+        $locations = $locationsQuery->get();
 
         return view('layouts.admin.promo-usage', compact('promos', 'locations'));
     }
@@ -75,12 +82,6 @@ class PromoUsageController extends Controller
                 DB::raw('NULL as transaction_id'),
             ]);
 
-        // Baris klaim tidak punya data lokasi (belum ada transaksi) — kalau admin
-        // filter by lokasi, baris klaim otomatis tidak relevan untuk ditampilkan.
-        if ($location) {
-            $claims->whereRaw('1 = 0');
-        }
-
         $usages = DB::table('promo_usages as pu2')
             ->join('promos as p', 'p.id', '=', 'pu2.promo_id')
             ->join('users as u', 'u.id', '=', 'pu2.user_id')
@@ -88,7 +89,6 @@ class PromoUsageController extends Controller
             ->leftJoin('promo_categories as pc', 'pc.id', '=', 'p.promo_category_id')
             ->leftJoin('transactions as t', 't.id', '=', 'pu2.transaction_id')
             ->when($promoId, fn ($q) => $q->where('pu2.promo_id', $promoId))
-            ->when($location, fn ($q) => $q->where('pu2.location', $location))
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($qq) use ($search) {
                     $qq->where('u.name', 'like', "%{$search}%")
@@ -114,6 +114,31 @@ class PromoUsageController extends Controller
                 'pu2.transaction_amount',
                 't.order_id as transaction_id',
             ]);
+
+        // Filter lokasi untuk admin cabang (superadmin & finance bypass)
+        $adminLocationId = optional(auth()->user())->location_id;
+        if (!$this->canBypassLocation()) {
+            if (is_null($adminLocationId)) {
+                $claims->whereRaw('1 = 0');
+                $usages->whereRaw('1 = 0');
+            } else {
+                // Klaim belum terikat cabang tertentu, sembunyikan dari admin cabang
+                $claims->whereRaw('1 = 0');
+                $usages->where(function ($q) use ($adminLocationId) {
+                    $q->where('pu2.location', (string) $adminLocationId)
+                      ->orWhere('t.location_id', $adminLocationId);
+                });
+            }
+        } else {
+            // Bypass user (Superadmin / Finance) - patuhi filter request jika ada
+            if ($location) {
+                $claims->whereRaw('1 = 0');
+                $usages->where(function ($q) use ($location) {
+                    $q->where('pu2.location', (string) $location)
+                      ->orWhere('t.location_id', $location);
+                });
+            }
+        }
 
         if ($eventType === 'claimed') {
             $combined = $claims;
@@ -170,15 +195,44 @@ class PromoUsageController extends Controller
     public function getSummaryStats()
     {
         try {
-            $totalClaimed = DB::table('promo_user')->where('is_claimed', true)->count();
-            $totalUsed = PromoUsage::count();
-            $totalDiscount = PromoUsage::sum('discount_amount');
+            if (!$this->canBypassLocation()) {
+                $adminLocationId = optional(auth()->user())->location_id;
+                if (is_null($adminLocationId)) {
+                    return response()->json([
+                        'success' => true,
+                        'data' => [
+                            'total_claimed' => '0',
+                            'total_used' => '0',
+                            'total_discount' => 'Rp 0',
+                            'top_promo' => null
+                        ]
+                    ]);
+                }
 
-            // Top promo (berdasarkan pemakaian nyata di transaksi, bukan klaim)
-            $topPromoId = PromoUsage::select('promo_id', DB::raw('count(*) as total'))
-                                   ->groupBy('promo_id')
-                                   ->orderByDesc('total')
-                                   ->first();
+                $usageQuery = PromoUsage::where(function ($q) use ($adminLocationId) {
+                    $q->where('location', (string) $adminLocationId)
+                      ->orWhereHas('transaction', fn($t) => $t->where('location_id', $adminLocationId));
+                });
+
+                $totalUsed = (clone $usageQuery)->count();
+                $totalDiscount = (clone $usageQuery)->sum('discount_amount');
+                $totalClaimed = $totalUsed;
+
+                $topPromoId = (clone $usageQuery)->select('promo_id', DB::raw('count(*) as total'))
+                                       ->groupBy('promo_id')
+                                       ->orderByDesc('total')
+                                       ->first();
+            } else {
+                $totalClaimed = DB::table('promo_user')->where('is_claimed', true)->count();
+                $totalUsed = PromoUsage::count();
+                $totalDiscount = PromoUsage::sum('discount_amount');
+
+                // Top promo (berdasarkan pemakaian nyata di transaksi, bukan klaim)
+                $topPromoId = PromoUsage::select('promo_id', DB::raw('count(*) as total'))
+                                       ->groupBy('promo_id')
+                                       ->orderByDesc('total')
+                                       ->first();
+            }
 
             $topPromo = null;
             if ($topPromoId && $topPromoId->promo_id) {

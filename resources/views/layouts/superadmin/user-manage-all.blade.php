@@ -82,7 +82,7 @@
 
     {{-- Admin Cards Grid --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-        <template x-for="admin in getFilteredAdmins()" :key="admin.id">
+        <template x-for="admin in getPaginatedAdmins().items" :key="admin.id">
             <div class="bg-white rounded-lg border border-gray-200 hover:shadow-lg transition p-4">
                 {{-- Header --}}
                 <div class="flex items-start justify-between mb-3">
@@ -158,10 +158,24 @@
     {{-- Pagination --}}
     <div x-show="getFilteredAdmins().length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white rounded-lg border border-gray-200 p-3">
         <div class="text-sm text-gray-600">
-            Showing <span x-text="getFilteredAdmins().length"></span> admins
+            Showing <span class="font-medium" x-text="getPaginatedAdmins().start"></span> 
+            to <span class="font-medium" x-text="getPaginatedAdmins().end"></span> 
+            of <span class="font-medium" x-text="getFilteredAdmins().length"></span> admins
         </div>
-        <div class="text-xs text-gray-500">
-            Per page: <span x-text="perPage"></span>
+        <div class="flex items-center space-x-2">
+            <button @click="changePage(parseInt(currentPage) - 1)" 
+                    :disabled="parseInt(currentPage) <= 1"
+                    class="px-3 py-1.5 border rounded-lg text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                Previous
+            </button>
+            <span class="text-xs font-medium text-gray-700">
+                <span x-text="currentPage"></span> / <span x-text="getTotalPages()"></span>
+            </span>
+            <button @click="changePage(parseInt(currentPage) + 1)" 
+                    :disabled="parseInt(currentPage) >= getTotalPages()"
+                    class="px-3 py-1.5 border rounded-lg text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                Next
+            </button>
         </div>
     </div>
 
@@ -396,7 +410,8 @@
             toastMessage: '',
             
             selectedAdmin: null,
-            perPage: 50,
+            currentPage: 1,
+            perPage: 12,
             
             stats: {
                 total: 0,
@@ -429,48 +444,15 @@
 
             // --- INIT & UTILITY ---
             init() {
-                this.generateDummyData();
+                this.loadServerData();
                 this.calculateStats();
             },
             
-            generateDummyData() {
-                // Dummy Mitras
-                this.mitras = [
-                    { id: 1, name: 'PT Workspace Indonesia' },
-                    { id: 2, name: 'CV Ruang Kerja' },
-                    { id: 3, name: 'PT Office Hub' }
-                ];
-                
-                // Dummy Branches
-                this.branches = [
-                    { id: 1, mitraId: 1, name: 'Surabaya - Gubeng', mitraName: 'PT Workspace Indonesia' },
-                    { id: 2, mitraId: 1, name: 'Surabaya - HR Muhammad', mitraName: 'PT Workspace Indonesia' },
-                    { id: 3, mitraId: 2, name: 'Jakarta - Senayan', mitraName: 'CV Ruang Kerja' },
-                    { id: 4, mitraId: 2, name: 'Jakarta - Sudirman', mitraName: 'CV Ruang Kerja' },
-                    { id: 5, mitraId: 3, name: 'Bandung - Dago', mitraName: 'PT Office Hub' }
-                ];
-                
-                // Dummy Admins
-                const names = ['Budi Santoso', 'Siti Rahayu', 'Ahmad Wijaya', 'Dewi Lestari', 'Eko Prasetyo', 'Fitri Handayani'];
-                this.admins = [];
-                names.forEach((name, index) => {
-                    const branch = this.branches[index % this.branches.length];
-                    const statuses = ['active', 'active', 'active', 'inactive', 'pending'];
-                    this.admins.push({
-                        id: index + 1,
-                        name: name,
-                        initial: name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
-                        email: name.toLowerCase().replace(' ', '.') + '@urbanoffice.com',
-                        phone: `+628${Math.floor(Math.random() * 900000000 + 100000000)}`,
-                        branchId: branch.id,
-                        branchName: branch.name,
-                        mitraId: branch.mitraId,
-                        mitraName: branch.mitraName,
-                        role: 'Branch Admin',
-                        status: statuses[index % statuses.length],
-                        lastLogin: ['2 hours ago', '1 day ago', '3 days ago'][Math.floor(Math.random() * 3)]
-                    });
-                });
+            loadServerData() {
+                // Data nyata dari server (menggantikan dummy)
+                this.mitras   = @json($mitras);
+                this.branches = @json($branches);
+                this.admins   = @json($admins);
             },
             
             calculateStats() {
@@ -517,6 +499,35 @@
                 }
 
                 return filtered;
+            },
+
+            getTotalPages() {
+                const total = this.getFilteredAdmins().length;
+                const perPage = parseInt(this.perPage) || 12;
+                return Math.max(1, Math.ceil(total / perPage));
+            },
+
+            getPaginatedAdmins() {
+                const filtered = this.getFilteredAdmins();
+                const total = filtered.length;
+                const perPage = parseInt(this.perPage) || 12;
+                const page = parseInt(this.currentPage) || 1;
+                const start = (page - 1) * perPage;
+                const end = Math.min(start + perPage, total);
+                return {
+                    items: filtered.slice(start, end),
+                    start: total > 0 ? start + 1 : 0,
+                    end: end
+                };
+            },
+
+            changePage(page) {
+                const totalPages = this.getTotalPages();
+                const p = parseInt(page, 10);
+                if (!isNaN(p) && p >= 1 && p <= totalPages) {
+                    this.currentPage = p;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
             },
 
             getFilteredBranches() {
@@ -588,97 +599,97 @@
                 this.showEditModal = true;
             },
 
-            // --- CRUD ACTIONS (SIMULASI) ---
-            saveAdmin() {
-                // Dapatkan detail Branch dan Mitra untuk data admin baru
-                const branch = this.branches.find(b => b.id == this.adminForm.branch);
-                const mitra = this.mitras.find(m => m.id == this.adminForm.mitra);
-
-                if (!branch || !mitra) {
-                    this.showNotification('Error: Mitra atau Cabang tidak valid!');
-                    return;
+            // --- HELPER API ---
+            async apiRequest(url, method, body = {}) {
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': token,
+                    },
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 422) {
+                    const first = data.errors ? Object.values(data.errors)[0][0] : (data.message || 'Validasi gagal');
+                    throw new Error(first);
                 }
-
-                const newAdmin = {
-                    id: this.admins.length + 1,
-                    name: this.adminForm.name,
-                    initial: this.adminForm.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
-                    email: this.adminForm.email,
-                    phone: this.adminForm.phone,
-                    branchId: branch.id,
-                    branchName: branch.name,
-                    mitraId: mitra.id,
-                    mitraName: mitra.name,
-                    role: 'Branch Admin', // Role default
-                    status: this.adminForm.status,
-                    lastLogin: 'N/A'
-                };
-
-                // Tambahkan admin baru
-                this.admins.push(newAdmin);
-                this.calculateStats();
-                this.showAddModal = false;
-                this.showNotification(`Admin ${newAdmin.name} berhasil ditambahkan!`);
+                return data;
             },
 
-            updateAdmin() {
-                // Cari index admin yang diedit
-                const index = this.admins.findIndex(a => a.id === this.adminForm.id);
-                if (index === -1) {
-                    this.showNotification('Error: Admin tidak ditemukan!');
-                    return;
-                }
-
-                // Dapatkan detail Branch dan Mitra yang baru
-                const branch = this.branches.find(b => b.id == this.adminForm.branch);
-                const mitra = this.mitras.find(m => m.id == this.adminForm.mitra);
-
-                if (!branch || !mitra) {
-                     this.showNotification('Error: Mitra atau Cabang tidak valid!');
-                    return;
-                }
-
-                // Update data admin
-                this.admins[index] = {
-                    ...this.admins[index], // Pertahankan properti lama (initial, role, dll.)
-                    name: this.adminForm.name,
-                    email: this.adminForm.email,
-                    phone: this.adminForm.phone,
-                    branchId: branch.id,
-                    branchName: branch.name,
-                    mitraId: mitra.id,
-                    mitraName: mitra.name,
-                    status: this.adminForm.status,
-                };
-
-                this.calculateStats();
-                this.showEditModal = false;
-                this.showNotification(`Data Admin ${this.admins[index].name} berhasil diperbarui!`);
-            },
-            
-            resetPassword(admin) {
-                // Simulasi aksi Reset Password
-                const confirmReset = confirm(`Anda yakin ingin me-reset password untuk ${admin.name}?`);
-                if (confirmReset) {
-                    this.showNotification(`Password untuk ${admin.name} berhasil di-reset (simulasi).`);
-                }
-            },
-            
-            deleteAdmin(admin) {
-                // Aksi Deactivate/Activate
-                const newStatus = admin.status === 'active' ? 'inactive' : 'active';
-                const action = admin.status === 'active' ? 'Deaktifkan' : 'Aktifkan';
-                
-                const confirmAction = confirm(`Anda yakin ingin ${action} admin ${admin.name}?`);
-
-                if (confirmAction) {
-                    const index = this.admins.findIndex(a => a.id === admin.id);
-                    if (index !== -1) {
-                        this.admins[index].status = newStatus;
-                        this.selectedAdmin.status = newStatus; // Update status di modal view juga
+            // --- CRUD ACTIONS (REAL) ---
+            async saveAdmin() {
+                try {
+                    const res = await this.apiRequest('/superadmin/users', 'POST', {
+                        name: this.adminForm.name,
+                        email: this.adminForm.email,
+                        phone: this.adminForm.phone,
+                        branch: this.adminForm.branch,
+                        status: this.adminForm.status,
+                    });
+                    if (res.success) {
+                        this.admins = res.admins;
                         this.calculateStats();
-                        this.showNotification(`Admin ${admin.name} berhasil di${newStatus}kan.`);
+                        this.showAddModal = false;
+                        this.showNotification(res.message);
                     }
+                } catch (e) {
+                    this.showNotification('Gagal: ' + e.message);
+                }
+            },
+
+            async updateAdmin() {
+                try {
+                    const res = await this.apiRequest(`/superadmin/users/${this.adminForm.id}`, 'PUT', {
+                        name: this.adminForm.name,
+                        email: this.adminForm.email,
+                        phone: this.adminForm.phone,
+                        branch: this.adminForm.branch,
+                        status: this.adminForm.status,
+                    });
+                    if (res.success) {
+                        this.admins = res.admins;
+                        this.calculateStats();
+                        this.showEditModal = false;
+                        this.showNotification(res.message);
+                    }
+                } catch (e) {
+                    this.showNotification('Gagal: ' + e.message);
+                }
+            },
+
+            async resetPassword(admin) {
+                if (!confirm(`Reset password untuk ${admin.name}? Password baru akan ditampilkan.`)) return;
+                try {
+                    const res = await this.apiRequest(`/superadmin/users/${admin.id}/reset-password`, 'POST');
+                    if (res.success) {
+                        // Tampilkan password baru via prompt agar mudah disalin.
+                        window.prompt('Password baru (salin & berikan ke admin):', res.tempPassword);
+                        this.showNotification(res.message);
+                    }
+                } catch (e) {
+                    this.showNotification('Gagal: ' + e.message);
+                }
+            },
+
+            async deleteAdmin(admin) {
+                const action = admin.status === 'active' ? 'nonaktifkan' : 'aktifkan';
+                if (!confirm(`Anda yakin ingin ${action} admin ${admin.name}?`)) return;
+                try {
+                    const res = await this.apiRequest(`/superadmin/users/${admin.id}/toggle`, 'POST');
+                    if (res.success) {
+                        this.admins = res.admins;
+                        if (this.selectedAdmin) {
+                            const updated = res.admins.find(a => a.id === admin.id);
+                            if (updated) this.selectedAdmin.status = updated.status;
+                        }
+                        this.calculateStats();
+                        this.showNotification(res.message);
+                    }
+                } catch (e) {
+                    this.showNotification('Gagal: ' + e.message);
                 }
             },
         }

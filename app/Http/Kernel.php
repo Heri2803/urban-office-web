@@ -66,7 +66,12 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'auth.guard' => \App\Http\Middleware\AuthGuard::class,
         'mitra.access' => \App\Http\Middleware\CheckMitraAccess::class,
+        'notaris.access' => \App\Http\Middleware\CheckNotarisAccess::class,
+        'check.notaris' => \App\Http\Middleware\CheckNotarisAccess::class,
         'admin' => \App\Http\Middleware\EnsureAdmin::class,
         'superadmin' => \App\Http\Middleware\EnsureSuperadmin::class,
+        'finance' => \App\Http\Middleware\EnsureFinance::class,
+        'feature.maintenance' => \App\Http\Middleware\CheckFeatureMaintenance::class,
+        'finance.bypass' => \App\Http\Middleware\BypassLocationForFinance::class,
     ];
 }

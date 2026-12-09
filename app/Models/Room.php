@@ -4,11 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Traits\HasLocationScope;
 
 class Room extends Model
 {
-    use HasFactory, HasLocationScope;
+    use HasFactory;
 
     protected $fillable = [
         'room_number',
@@ -19,9 +18,17 @@ class Room extends Model
         'status',
         'location_id',
         'maintenance_start',
-        'maintenance_end',   
+        'maintenance_end',
         'maintenance_reason',
     ];
+
+    /**
+     * Accessor untuk nama ruangan
+     */
+    public function getNameAttribute()
+    {
+        return !empty($this->room_number) ? 'Ruang ' . $this->room_number : 'Ruang #' . $this->id;
+    }
 
     // Relasi ke ServicePhoto
     public function servicePhotos()
@@ -47,7 +54,7 @@ class Room extends Model
     }
 
     /**
-     * ✅ TAMBAHKAN: Relationship to ServicePrices
+     * Relationship to ServicePrices
      */
     public function servicePrices()
     {
@@ -55,22 +62,27 @@ class Room extends Model
     }
 
     /**
-     * ✅ TAMBAHKAN: Check if room supports a room type
+     * Check if room supports a room type
      */
     public function supportsRoomType($roomTypeId)
     {
         if (is_null($this->room_type_id)) {
-            // Multi-purpose: cek dari service_prices
+            // Multi-purpose: jika room_type_id NULL, ruangan otomatis mendukung Private Office (1) dan Meeting Room (2)
+            if (in_array((int) $roomTypeId, [1, 2], true)) {
+                return true;
+            }
+
+            // Serta tipe lain jika dikonfigurasi di service_prices
             return $this->servicePrices()
                 ->where('room_type_id', $roomTypeId)
                 ->exists();
         }
-        
+
         return $this->room_type_id == $roomTypeId;
     }
 
     /**
-     * ✅ TAMBAHKAN: Check if multi-purpose
+     * Check if multi-purpose
      */
     public function isMultiPurpose()
     {
@@ -82,7 +94,7 @@ class Room extends Model
         return $query; // Return semua data
     }
 
-    // ✅ TAMBAHKAN: Relationship untuk service highlights
+    // Relationship untuk service highlights
     public function serviceHighlights()
     {
         return $this->belongsToMany(

@@ -42,9 +42,6 @@ class CustomerPromoController extends Controller
         // walau kolom status belum sempat ke-update oleh scheduler.
         $now = now();
         $promos->each(function ($promo) use ($now) {
-            // Promo berlaku sepanjang hari end_date, jadi bandingkan ke akhir hari (endOfDay),
-            // bukan jam 00:00 mentah — kalau tidak, promo yang end_date-nya "hari ini" akan
-            // langsung dianggap expired sejak lewat tengah malam.
             $promo->is_expired = (bool) ($promo->end_date && $now->gt($promo->end_date->copy()->endOfDay()));
             $promo->is_quota_full = $promo->usage_limit !== null && $promo->usage_limit > 0 && $promo->usage_count >= $promo->usage_limit;
             $promo->can_claim = $promo->canBeUsed();
@@ -57,7 +54,7 @@ class CustomerPromoController extends Controller
      * Tampilkan halaman My Vouchers (Privat - perlu login)
      * Menampilkan promo_user milik user (Voucher Air-Drop dan Claimed Deals)
      */
-    public function myVouchers()
+    public function myVouchers(Request $request)
     {
         $user = Auth::user();
 
@@ -72,7 +69,60 @@ class CustomerPromoController extends Controller
                          ->orderByPivot('created_at', 'desc')
                          ->get();
 
-        return view('layouts.dashboard.my-vouchers', compact('vouchers'));
+        $voucherService = app(\App\Services\CafeVoucherService::class);
+        $cafeClaimLocation = $voucherService->voucherClaimLocation();
+        $cafeMonthlyPool = $voucherService->monthlyPoolSummary($cafeClaimLocation);
+        $allCafeVouchers = $voucherService->eligibleVouchersForUser((int) $user->id, [], null, $cafeClaimLocation);
+        $cafeClaimLocationId = $cafeClaimLocation?->id;
+        $cafeVoucherTotalContracts = $allCafeVouchers->count();
+
+        // Akumulasi per paket voucher (FEFO: urutan valid_until terdekat dari eligibleVouchersForUser)
+        $groupedCafeVouchers = $allCafeVouchers
+            ->groupBy(fn ($item) => ($item['source_label'] ?? 'Voucher') . '|' . ($item['voucher_type'] ?? '') . '|' . ($item['quota_unit'] ?? 'cup'))
+            ->map(function ($group) {
+                $first = $group->first();
+                $count = $group->count();
+                $totalUserAvailable = (int) $group->sum('user_available');
+                $poolRemaining = $first['pool_remaining'] ?? null;
+                $effectiveAvailable = $poolRemaining !== null
+                    ? min($totalUserAvailable, max(0, (int) $poolRemaining))
+                    : $totalUserAvailable;
+                $isCup = ($first['quota_unit'] ?? 'cup') === 'cup';
+                $availableLabel = $isCup
+                    ? $effectiveAvailable . ' Cup'
+                    : 'Rp ' . number_format($effectiveAvailable, 0, ',', '.');
+
+                return array_merge($first, [
+                    'stack_count' => $count,
+                    'user_available' => $totalUserAvailable,
+                    'available_now' => $effectiveAvailable,
+                    'available_label' => $availableLabel,
+                    'can_claim' => $effectiveAvailable > 0 && !empty($first['can_claim']),
+                ]);
+            })
+            ->values();
+
+        $perPage = 9;
+        $currentPage = max(1, (int) $request->query('cafe_page', 1));
+        $cafeVouchers = new \Illuminate\Pagination\LengthAwarePaginator(
+            $groupedCafeVouchers->forPage($currentPage, $perPage)->values(),
+            $groupedCafeVouchers->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'pageName' => 'cafe_page',
+                'query' => $request->query(),
+            ]
+        );
+
+        return view('layouts.dashboard.my-vouchers', compact(
+            'vouchers',
+            'cafeVouchers',
+            'cafeVoucherTotalContracts',
+            'cafeMonthlyPool',
+            'cafeClaimLocationId'
+        ));
     }
 
     /**
@@ -105,9 +155,6 @@ class CustomerPromoController extends Controller
 
         $now = now();
 
-        // Bandingkan ke awal/akhir hari (bukan jam mentah) supaya promo yang start_date atau
-        // end_date-nya "hari ini" tetap valid sepanjang hari itu, konsisten dengan
-        // BannerController::apiIndex() yang jadi acuan status promo di admin.
         if ($promo->start_date && $now->lt($promo->start_date->copy()->startOfDay())) {
             return response()->json([
                 'success' => false,

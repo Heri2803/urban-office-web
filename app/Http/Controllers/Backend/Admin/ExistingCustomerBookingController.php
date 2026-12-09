@@ -373,6 +373,11 @@ class ExistingCustomerBookingController extends Controller
         try {
             // Ambil unique room types dari service_prices atau transactions
             $roomTypes = \DB::table('service_prices')
+                ->whereNull('deleted_at')
+                ->where(function ($q) {
+                    $q->whereNull('request_status')
+                      ->orWhereIn('request_status', ['active', 'approved']);
+                })
                 ->select('room_type_id')
                 ->distinct()
                 ->get()
@@ -395,6 +400,11 @@ class ExistingCustomerBookingController extends Controller
                     
                     // Get price range untuk service ini
                     $priceInfo = \DB::table('service_prices')
+                        ->whereNull('deleted_at')
+                        ->where(function ($q) {
+                            $q->whereNull('request_status')
+                              ->orWhereIn('request_status', ['active', 'approved']);
+                        })
                         ->where('room_type_id', $typeId)
                         ->selectRaw('MIN(base_price) as min_price, MAX(base_price) as max_price')
                         ->first();
@@ -486,6 +496,11 @@ class ExistingCustomerBookingController extends Controller
             
             // Ambil packages dari service_prices
             $packages = \DB::table('service_prices')
+                ->whereNull('deleted_at')
+                ->where(function ($q) {
+                    $q->whereNull('request_status')
+                      ->orWhereIn('request_status', ['active', 'approved']);
+                })
                 ->where('room_type_id', $roomTypeId)
                 ->select(
                     'id',
@@ -771,6 +786,11 @@ class ExistingCustomerBookingController extends Controller
             
             // Cari harga di service_prices
             $query = \DB::table('service_prices')
+                ->whereNull('deleted_at')
+                ->where(function ($q) {
+                    $q->whereNull('request_status')
+                      ->orWhereIn('request_status', ['active', 'approved']);
+                })
                 ->where('room_type_id', $roomTypeId)
                 ->where('duration_type', $durationType)
                 ->where('duration', $duration);
@@ -795,6 +815,11 @@ class ExistingCustomerBookingController extends Controller
             if (!$priceData) {
                 // Fallback: cari harga terdekat
                 $fallbackPrice = \DB::table('service_prices')
+                    ->whereNull('deleted_at')
+                    ->where(function ($q) {
+                        $q->whereNull('request_status')
+                          ->orWhereIn('request_status', ['active', 'approved']);
+                    })
                     ->where('room_type_id', $roomTypeId)
                     ->where('duration_type', $durationType)
                     ->orderBy('duration')
@@ -1131,12 +1156,18 @@ private function getPriceInfo($room)
 {
     // Ambil harga dari service_prices untuk room ini
     $prices = \DB::table('service_prices')
-        ->where('room_id', $room->id)
-        ->orWhere(function($query) use ($room) {
-            // Jika tidak ada harga spesifik untuk room, ambil berdasarkan room_type
+        ->whereNull('deleted_at')
+        ->where(function ($q) {
+            $q->whereNull('request_status')
+              ->orWhereIn('request_status', ['active', 'approved']);
+        })
+        ->where(function ($w) use ($room) {
+            $w->where('room_id', $room->id);
             if ($room->room_type_id) {
-                $query->where('room_type_id', $room->room_type_id)
-                      ->whereNull('room_id');
+                $w->orWhere(function ($query) use ($room) {
+                    $query->where('room_type_id', $room->room_type_id)
+                          ->whereNull('room_id');
+                });
             }
         })
         ->orderBy('base_price', 'asc')

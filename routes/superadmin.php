@@ -2,8 +2,16 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Backend\Superadmin\DashboardController;
+use App\Http\Controllers\Backend\Superadmin\BranchController;
+use App\Http\Controllers\Backend\Superadmin\UserController;
+use App\Http\Controllers\Backend\Superadmin\BookingController;
+use App\Http\Controllers\Backend\Superadmin\RoomController;
+use App\Http\Controllers\Backend\Superadmin\ReportController;
 use App\Http\Controllers\Backend\Superadmin\PricingApprovalController;
 use App\Http\Controllers\Backend\Superadmin\PricingOverrideController;
+use App\Http\Controllers\Backend\Superadmin\MitraController;
+use App\Http\Controllers\Backend\Superadmin\NotarisController;
+use App\Http\Controllers\Backend\Superadmin\ServicePhotoController;
 
 // ====================================================
 // SUPERADMIN ROUTES - SEMUA DILINDUNGI MIDDLEWARE
@@ -14,27 +22,57 @@ Route::prefix('superadmin')
     ->group(function () {
     
     // ================================================
-    // DASHBOARD
+    // NOTARIS & LEGAL SERVICES MANAGEMENT
+    // ================================================
+    Route::get('/notaris/all', [NotarisController::class, 'index'])->name('notaris.all');
+    Route::post('/notaris', [NotarisController::class, 'store'])->name('notaris.store');
+    Route::put('/notaris/{id}', [NotarisController::class, 'update'])->name('notaris.update');
+    Route::post('/notaris/{id}/status', [NotarisController::class, 'updateStatus'])->name('notaris.status');
+    Route::get('/notaris/requests', [NotarisController::class, 'requests'])->name('notaris.requests');
+    Route::post('/notaris/requests/{id}/confirm-payment', [NotarisController::class, 'confirmPayment'])->name('notaris.requests.confirm_payment');
+    Route::post('/notaris/requests/{id}/reassign', [NotarisController::class, 'reassign'])->name('notaris.requests.reassign');
+    Route::post('/notaris/requests/{id}/cancel-refund', [NotarisController::class, 'cancelAndRefund'])->name('notaris.requests.cancel_refund');
+    Route::get('/notaris/payouts', [NotarisController::class, 'payouts'])->name('notaris.payouts');
+    Route::post('/notaris/payouts/{id}/paid', [NotarisController::class, 'markPayoutPaid'])->name('notaris.payouts.mark_paid');
+
+    // Katalog Layanan Notaris (CRUD)
+    Route::get('/notaris/services', [NotarisController::class, 'services'])->name('notaris.services');
+    Route::post('/notaris/services', [NotarisController::class, 'storeService'])->name('notaris.services.store');
+    Route::put('/notaris/services/{id}', [NotarisController::class, 'updateService'])->name('notaris.services.update');
+    Route::delete('/notaris/services/{id}', [NotarisController::class, 'destroyService'])->name('notaris.services.destroy');
+    Route::post('/notaris/services/{id}/toggle', [NotarisController::class, 'toggleService'])->name('notaris.services.toggle');
+    
+    // ================================================
+    // DASHBOARD, MANUAL BOOK GUIDE & LOGOUT
     // ================================================
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/guide', function () {
+        return view('layouts.superadmin.guide');
+    })->name('guide');
+    Route::post('/logout', [\App\Http\Controllers\AuthController::class, 'logout'])->name('logout');
     
     // ================================================
     // MITRA MANAGEMENT
     // ================================================
-    Route::get('/mitra/all', function () {
-        return view('layouts.superadmin.mitra-all');
-    })->name('mitra.all');
+    Route::get('/mitra/all', [MitraController::class, 'index'])->name('mitra.all');
+    Route::post('/mitra', [MitraController::class, 'store'])->name('mitra.store');
+    Route::put('/mitra/{mitra}', [MitraController::class, 'update'])->name('mitra.update');
+    Route::post('/mitra/{mitra}/toggle', [MitraController::class, 'toggleStatus'])->name('mitra.toggle');
+    Route::delete('/mitra/{mitra}', [MitraController::class, 'destroy'])->name('mitra.destroy');
     
-    Route::get('/mitra/revenue-mitra', function () {
-        return view('layouts.superadmin.revenue-share-mitra');
-    })->name('mitra.revenue-mitra');
+    Route::get('/mitra/payouts', [MitraController::class, 'payouts'])->name('mitra.payouts');
+    Route::post('/mitra/payouts/{id}/paid', [MitraController::class, 'markPayoutPaid'])->name('mitra.payouts.mark_paid');
+    Route::post('/mitra/payouts/{id}/reject', [MitraController::class, 'rejectPayout'])->name('mitra.payouts.reject');
+    Route::get('/mitra/revenue-mitra', [MitraController::class, 'revenueShare'])->name('mitra.revenue-mitra');
     
     // ================================================
     // BRANCH MANAGEMENT
     // ================================================
-    Route::get('/branches/all', function () {
-        return view('layouts.superadmin.branches-all');
-    })->name('branches.all');
+    Route::get('/branches/all', [BranchController::class, 'index'])->name('branches.all');
+    Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+    Route::put('/branches/{location}', [BranchController::class, 'update'])->name('branches.update');
+    Route::post('/branches/{location}/toggle', [BranchController::class, 'toggleStatus'])->name('branches.toggle');
+    Route::delete('/branches/{location}', [BranchController::class, 'destroy'])->name('branches.destroy');
     
     Route::get('/branches/settings', function () {
         return view('layouts.superadmin.branches-settings');
@@ -47,9 +85,11 @@ Route::prefix('superadmin')
         return view('superadmin.users');
     })->name('users');
     
-    Route::get('/user-management/user-manage-all', function () {
-        return view('layouts.superadmin.user-manage-all');
-    })->name('user-management.user-manage-all');
+    Route::get('/user-management/user-manage-all', [UserController::class, 'index'])->name('user-management.user-manage-all');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    Route::post('/users/{user}/toggle', [UserController::class, 'toggleStatus'])->name('users.toggle');
     
     Route::get('/user-management/user-activitylog-manage', function () {
         return view('layouts.superadmin.user-activitylog-manage');
@@ -58,27 +98,25 @@ Route::prefix('superadmin')
     // ================================================
     // BOOKING MANAGEMENT
     // ================================================
-    Route::get('/booking/reports', function () {
-        return view('layouts.superadmin.booking-reports');
-    })->name('booking.reports');
+    Route::get('/booking/reports', [BookingController::class, 'reports'])->name('booking.reports');
+    Route::get('/booking/reports/export', [BookingController::class, 'exportReport'])->name('booking.reports.export');
     
-    Route::get('/booking/all', function () {
-        return view('layouts.superadmin.booking-all');
-    })->name('booking.all');
+    Route::get('/booking/all', [BookingController::class, 'index'])->name('booking.all');
+    Route::get('/booking/statistics', [BookingController::class, 'statistics'])->name('booking.statistics');
     
     // ================================================
     // ROOM MANAGEMENT
     // ================================================
-    Route::get('/room-management/all', function () {
-        return view('layouts.superadmin.room-manage-all');
-    })->name('room-management.all');
+    Route::get('/room-management/all', [RoomController::class, 'index'])->name('room-management.all');
+    Route::get('/room-management/statistics', [RoomController::class, 'statistics'])->name('room-management.statistics');
     
     // ================================================
     // CONTENT MANAGEMENT
     // ================================================
-    Route::get('/content-management/photos', function () {
-        return view('layouts.superadmin.content-photos');
-    })->name('content-management.photos');
+    Route::get('/content-management/photos', [ServicePhotoController::class, 'index'])->name('content-management.photos');
+    Route::post('/content-management/photos/upload', [ServicePhotoController::class, 'store'])->name('content-management.photos.store');
+    Route::post('/content-management/photos/{id}/primary', [ServicePhotoController::class, 'setPrimary'])->name('content-management.photos.primary');
+    Route::delete('/content-management/photos/{id}', [ServicePhotoController::class, 'destroy'])->name('content-management.photos.destroy');
     
     Route::get('/content-management/banner', function () {
         return view('layouts.superadmin.content-banner');
@@ -122,13 +160,10 @@ Route::prefix('superadmin')
     // ================================================
     // REPORTS
     // ================================================
-    Route::get('/reports/revenue', function () {
-        return view('layouts.superadmin.report-revenue');
-    })->name('reports.revenue');
-    
-    Route::get('/reports/occupancy', function () {
-        return view('layouts.superadmin.report-occupancy');
-    })->name('reports.occupancy');
+    Route::get('/reports/revenue', [ReportController::class, 'revenue'])->name('reports.revenue');
+    Route::get('/reports/revenue/export', [ReportController::class, 'exportRevenue'])->name('reports.revenue.export');
+    Route::get('/reports/occupancy', [ReportController::class, 'occupancy'])->name('reports.occupancy');
+    Route::get('/reports/occupancy/export', [ReportController::class, 'exportOccupancy'])->name('reports.occupancy.export');
     
     // ================================================
     // APPROVAL (GENERAL)

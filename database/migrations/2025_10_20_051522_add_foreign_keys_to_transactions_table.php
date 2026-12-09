@@ -8,6 +8,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        foreach (Schema::getForeignKeys('transactions') as $foreign) {
+            if ($foreign['columns'] === ['city_id'] && $foreign['foreign_table'] === 'citys'
+                && $foreign['foreign_columns'] === ['id']) {
+                return;
+            }
+        }
         Schema::table('transactions', function (Blueprint $table) {
             // Pastikan kolomnya ada sebelum menambahkan relasi
             if (Schema::hasColumn('transactions', 'city_id')) {

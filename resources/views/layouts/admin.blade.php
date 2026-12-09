@@ -17,6 +17,21 @@
     {{-- Font Awesome Icons --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
+    {{-- Google Fonts --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        body, input, textarea, select, button {
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+            letter-spacing: normal !important;
+        }
+    </style>
+
     @stack('styles')
 </head>
 
@@ -36,7 +51,7 @@
         </div>
 
         {{-- MAIN WRAPPER --}}
-        <div class="flex-1 flex flex-col md:ml-60 transition-all duration-200">
+        <div class="flex-1 min-w-0 flex flex-col md:ml-64">
 
             {{-- HEADER --}}
             <header class="sticky top-0 z-40 ">
@@ -52,6 +67,10 @@
         </div>
     </div>
 
+    @include('components.toast')
+    @include('layouts.components.maintanance-modal')
+
+    @stack('modals')
     @stack('scripts')
 </body>
 </html>

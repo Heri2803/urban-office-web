@@ -15,655 +15,491 @@
 
   {{-- DESKTOP / TABLET SIDEBAR --}}
   <div
-    class="hidden md:flex md:flex-col fixed left-0 top-0 h-screen w-64 bg-white border-r border-gray-200 text-gray-700 shadow-md no-scrollbar"
+    class="hidden md:flex md:flex-col fixed left-0 top-0 h-screen w-64 bg-white border-r border-slate-200/80 text-slate-700 shadow-xs no-scrollbar"
   >
     {{-- Header / Logo --}}
-    <div class="p-4 border-b">
-      <a href="{{ route('superadmin.dashboard') }}" class="flex items-center gap-2">
-        <img src="{{ asset('assets/LOGO_URBAN_OFFICE.png') }}" alt="Logo" class="h-24">
-        <span class="font-semibold text-orange-600">Superadmin Panel</span>
+    <div class="p-4 border-b border-slate-100">
+      <a href="{{ route('superadmin.dashboard') }}" class="flex items-center gap-2.5 group">
+        <img src="{{ asset('assets/LOGO_URBAN_OFFICE.png') }}" alt="Logo" class="h-9 object-contain shrink-0">
+        <div class="min-w-0">
+          <span class="block font-bold text-slate-800 text-sm leading-tight tracking-tight group-hover:text-orange-600 transition truncate">Superadmin</span>
+          <span class="block text-[10px] font-bold uppercase tracking-wider text-orange-600 leading-tight">Control Panel</span>
+        </div>
       </a>
     </div>
 
     {{-- Nav --}}
-    <nav class="p-4 flex-1 overflow-y-auto space-y-4">
-        {{-- 📊 Dashboard (sekarang di bawah the new sections) --}}
-      <div x-data="{ open: false }">
-        <a href="#"
-           class="block px-3 py-2 rounded-md hover:bg-gray-50 font-semibold">📊 Dashboard</a>
+    <nav class="p-3 flex-1 overflow-y-auto space-y-1 no-scrollbar">
+
+      <p class="px-3 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Navigasi Utama</p>
+
+      {{-- 📊 Dashboard --}}
+      <div>
+        <a href="{{ route('superadmin.dashboard') }}"
+           class="group flex items-center gap-2.5 px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.dashboard') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.dashboard') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span class="text-xs">Dashboard</span>
+        </a>
       </div>
-      {{-- 🤝 Mitra Management (NEW!) --}}
-      <div x-data="{ open: false }">
+
+      {{-- 🤝 Mitra Management --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.mitra.*') ? 'true' : 'false' }} }">
         <button @click="open = !open"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">🤝 Mitra Management 
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.mitra.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.mitra.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+            <span class="text-xs truncate">Mitra Management</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.mitra.all') }}" class="block px-2 py-1 rounded hover:bg-gray-100">All Mitra</a>
-          <a href="{{ route('superadmin.mitra.revenue-mitra') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Revenue Share Report</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.mitra.all') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.mitra.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">All Mitra</a>
+          <a href="{{ route('superadmin.mitra.payouts') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.mitra.payouts') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">
+            <span>Pencairan Payout</span>
+            @php
+              $sidebarPendingMitraPayouts = \App\Models\MitraPayout::where('status', 'pending')->count();
+            @endphp
+            @if($sidebarPendingMitraPayouts > 0)
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-600 leading-none">{{ $sidebarPendingMitraPayouts }}</span>
+            @endif
+          </a>
+          <a href="{{ route('superadmin.mitra.revenue-mitra') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.mitra.revenue-mitra') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Revenue Share Report</a>
         </div>
       </div>
 
-      {{-- 🏢 Branch Management (Updated) --}}
-      <div x-data="{ open: false }">
+      {{-- ⚖️ Rekanan Notaris & Legalitas --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.notaris.*') ? 'true' : 'false' }} }">
         <button @click="open = !open"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">🏢 Branch Management 
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.notaris.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.notaris.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
+            </svg>
+            <span class="text-xs truncate">Rekanan Notaris</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.branches.all') }}" class="block px-2 py-1 rounded hover:bg-gray-100">All Branches (Grouped by Mitra)</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.notaris.all') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.notaris.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Daftar Rekanan</a>
+          <a href="{{ route('superadmin.notaris.services') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.notaris.services') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Katalog Layanan</a>
+          <a href="{{ route('superadmin.notaris.requests') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.notaris.requests') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Pesanan Legalitas</a>
+          <a href="{{ route('superadmin.notaris.payouts') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.notaris.payouts') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Pencairan Komisi</a>
         </div>
       </div>
 
-      {{-- 👥 User Management (Updated) --}}
-      <div x-data="{ open: false }">
+      {{-- 🏢 Branch Management --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.branches.*') ? 'true' : 'false' }} }">
         <button @click="open = !open"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">👥 User Management <span class="ml-2 text-xs bg-indigo-600 text-white px-2 py-0.5 rounded">Updated</span></span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.branches.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.branches.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+            </svg>
+            <span class="text-xs truncate">Branch Management</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.user-management.user-manage-all') }}" class="block px-2 py-1 rounded hover:bg-gray-100">All Admins (Filter by Mitra/Branch)</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Add Admin</a>
-          <a href="{{ route('superadmin.user-management.user-activitylog-manage') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Activity Log</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.branches.all') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.branches.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">All Branches (Grouped by Mitra)</a>
+        </div>
+      </div>
+
+      {{-- 👥 User Management --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.user-management.*') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.user-management.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.user-management.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+            </svg>
+            <span class="text-xs truncate">User Management</span>
+          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[9px] font-bold bg-orange-100 text-orange-700 border border-orange-200/80 px-1.5 py-0.5 rounded-md leading-none">Updated</span>
+            <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+        </button>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.user-management.user-manage-all') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.user-management.user-manage-all') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">All Admins (Filter by Mitra/Branch)</a>
+          <a href="{{ route('superadmin.user-management.user-activitylog-manage') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.user-management.user-activitylog-manage') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Activity Log</a>
         </div>
       </div>
 
       {{-- 📅 Booking --}}
-      <div x-data="{ open: false }">
+      <div x-data="{ open: {{ request()->routeIs('superadmin.booking.*') ? 'true' : 'false' }} }">
         <button @click="open = !open"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">📅 Booking</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.booking.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.booking.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            <span class="text-xs truncate">Booking</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.booking.all') }}" class="block px-2 py-1 rounded hover:bg-gray-100">All Bookings (All Branches)</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Booking Statistics</a>
-          <a href="{{ route('superadmin.booking.reports') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Export Reports</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.booking.all') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.booking.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">All Bookings (All Branches)</a>
+          <a href="{{ route('superadmin.booking.statistics') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.booking.statistics') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Booking Statistics</a>
+          <a href="{{ route('superadmin.booking.reports') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.booking.reports') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Export Reports</a>
         </div>
       </div>
 
-      {{-- selanjutnya: Room Management, Content, Pricing, Voucher, Reports, Approval, Settings, Activity, Profile --}}
-      {{-- Room Management --}}
-      <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">🏢 Room Management</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {{-- 🏢 Room Management --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.room-management.*') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.room-management.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.room-management.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+            </svg>
+            <span class="text-xs truncate">Room Management</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.room-management.all') }}" class="block px-2 py-1 rounded hover:bg-gray-100">All Rooms (All Branches)</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Room Statistics</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.room-management.all') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.room-management.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">All Rooms (All Branches)</a>
+          <a href="{{ route('superadmin.room-management.statistics') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.room-management.statistics') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Room Statistics</a>
         </div>
       </div>
 
-      {{-- Content Management --}}
-      <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">🎨 Content Management</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <p class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pengaturan & Operasional</p>
+
+      {{-- 🎨 Content Management --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.content-management.*') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.content-management.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.content-management.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            <span class="text-xs truncate">Content Management</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.content-management.photos') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Service Photos (Global)</a>
-          <a href="{{ route('superadmin.content-management.banner') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Banner Promo (Global)</a>
-          <a href="{{ route('superadmin.content-management.highlight') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Service Highlights (Global)</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.content-management.photos') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.content-management.photos') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Service Photos (Global)</a>
+          <a href="{{ route('superadmin.content-management.banner') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.content-management.banner') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Banner Promo (Global)</a>
+          <a href="{{ route('superadmin.content-management.highlight') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.content-management.highlight') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Service Highlights (Global)</a>
         </div>
       </div>
 
-      {{-- Pricing Management --}}
-      <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">💰 Pricing Management</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {{-- 💰 Pricing Management --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.pricing-management.*') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.pricing-management.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.pricing-management.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span class="text-xs truncate">Pricing Management</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.pricing-management.master') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Master Pricing</a>
-          <a href="{{ route('superadmin.pricing-management.branch') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Branch Pricing Override</a>
-          <a href="{{ route('superadmin.pricing-management.approval') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Approval Requests</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.pricing-management.master') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.pricing-management.master') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Master Pricing</a>
+          <a href="{{ route('superadmin.pricing-management.branch') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.pricing-management.branch') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Branch Pricing Override</a>
+          <a href="{{ route('superadmin.pricing-management.approval') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.pricing-management.approval') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Approval Requests</a>
         </div>
       </div>
 
-      {{-- Voucher & Promo --}}
-      <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">🎟️ Voucher & Promo</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {{-- 🎟️ Voucher & Promo --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.voucher-promo.*') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.voucher-promo.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.voucher-promo.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
+            </svg>
+            <span class="text-xs truncate">Voucher & Promo</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.voucher-promo.create') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Create Voucher</a>
-          <a href="{{ route('superadmin.voucher-promo.active') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Active Vouchers</a>
-          <a href="{{ route('superadmin.voucher-promo.usage') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Usage Reports</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.voucher-promo.create') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.voucher-promo.create') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Create Voucher</a>
+          <a href="{{ route('superadmin.voucher-promo.active') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.voucher-promo.active') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Active Vouchers</a>
+          <a href="{{ route('superadmin.voucher-promo.usage') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.voucher-promo.usage') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Usage Reports</a>
         </div>
       </div>
 
-      {{-- Reports & Analytics --}}
-      <!-- <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">📊 Reports & Analytics</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {{-- 📊 Reports & Analytics --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.reports.*') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.reports.*') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.reports.*') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+            </svg>
+            <span class="text-xs truncate">Reports & Analytics</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.reports.revenue') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Revenue Reports</a>
-          <a href="{{ route('superadmin.reports.occupancy') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Occupancy Reports</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Customer Reports</a>
-        </div>
-      </div> -->
-
-      {{-- Approval Center --}}
-      <!-- <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">✅ Approval Center</span>
-          <span class="ml-2 text-xs bg-red-600 text-white px-2 py-0.5 rounded-full">3</span>
-        </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="{{ route('superadmin.approval.pending') }}" class="block px-2 py-1 rounded hover:bg-gray-100">Pending Approvals</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Approval History</a>
-        </div>
-      </div> -->
-
-      {{-- System Settings --}}
-      <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">⚙️ System Settings</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-          </svg>
-        </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">General Settings</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Payment Gateway</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Notifications</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Integrations</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.reports.revenue') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.reports.revenue') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Revenue Reports</a>
+          <a href="{{ route('superadmin.reports.occupancy') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.reports.occupancy') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Occupancy Reports</a>
         </div>
       </div>
 
-      {{-- Activity Log --}}
-      <!-- <div x-data="{ open: false }">
-        <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50">
-          <span class="font-semibold">📜 Activity Log</span>
-          <svg :class="{ 'rotate-180': open }" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {{-- ✅ Approval Center --}}
+      <div x-data="{ open: {{ (request()->routeIs('superadmin.approval.*') || request()->routeIs('superadmin.pricing-management.approval')) ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ (request()->routeIs('superadmin.approval.*') || request()->routeIs('superadmin.pricing-management.approval')) ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ (request()->routeIs('superadmin.approval.*') || request()->routeIs('superadmin.pricing-management.approval')) ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span class="text-xs truncate">Approval Center</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <div x-show="open" x-cloak x-transition class="pl-4 mt-2 space-y-1 text-sm">
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">Audit Trail</a>
-          <a href="#" class="block px-2 py-1 rounded hover:bg-gray-100">System Logs</a>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.pricing-management.approval') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.pricing-management.approval') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Pricing Approval</a>
+          <a href="{{ route('superadmin.approval.pending') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.approval.pending') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Pending Approvals</a>
         </div>
-      </div> -->
+      </div>
+
+      {{-- ⚙️ System Settings --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.branches.settings') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.branches.settings') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.branches.settings') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span class="text-xs truncate">System Settings</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.branches.settings') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.branches.settings') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Branch Settings</a>
+        </div>
+      </div>
+
+      {{-- 📜 Activity Log --}}
+      <div x-data="{ open: {{ request()->routeIs('superadmin.user-management.user-activitylog-manage') ? 'true' : 'false' }} }">
+        <button @click="open = !open"
+          class="w-full group flex items-center justify-between px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.user-management.user-activitylog-manage') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.user-management.user-activitylog-manage') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+            </svg>
+            <span class="text-xs truncate">Activity Log</span>
+          </span>
+          <svg width="14" height="14" :class="{ 'rotate-180 text-orange-600': open }" class="w-3.5 h-3.5 shrink-0 transform transition-transform duration-200 text-slate-400 group-hover:text-orange-500" style="width:14px;height:14px;min-width:14px;max-width:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+        <div x-show="open" x-cloak x-transition class="pl-2.5 pr-1 py-1 space-y-1 border-l-2 border-orange-200 ml-5 my-1 text-xs">
+          <a href="{{ route('superadmin.user-management.user-activitylog-manage') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('superadmin.user-management.user-activitylog-manage') ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50 font-medium' }}">Audit Trail / User Log</a>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        {{-- MANUAL BOOK & GUIDE --}}
+        <a href="{{ route('superadmin.guide') }}" class="group flex items-center gap-2.5 px-3 py-2 rounded-xl transition duration-150 {{ request()->routeIs('superadmin.guide') ? 'bg-orange-50 text-orange-600 font-bold border border-orange-200/80 shadow-xs' : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600 font-medium' }}">
+          <svg width="18" height="18" class="w-4 h-4 shrink-0 {{ request()->routeIs('superadmin.guide') ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-500' }}" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          <span class="text-xs truncate">Manual Book & Guide</span>
+        </a>
+      </div>
+
     </nav>
+
+    {{-- Footer Logout Superadmin --}}
+    <div class="p-3 border-t border-slate-100 mt-auto bg-slate-50/50">
+      <form action="{{ route('superadmin.logout') }}" method="POST">
+        @csrf
+        <button type="submit" class="w-full flex items-center gap-2.5 px-3 py-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl text-xs font-bold transition duration-150 cursor-pointer border border-transparent hover:border-rose-100">
+          <svg width="18" height="18" class="w-4 h-4 shrink-0 text-rose-500" style="width:18px;height:18px;min-width:18px;max-width:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          <span>Keluar (Logout)</span>
+        </button>
+      </form>
+    </div>
   </div>
 
   {{-- MOBILE BOTTOM BAR --}}
   <div class="md:hidden fixed left-0 right-0 bottom-0 z-50">
-    <div class="bg-white border-t border-gray-200 flex items-center justify-between px-2 py-1 space-x-1 overflow-x-auto no-scrollbar">
-      {{-- Buttons for main sections (order: Mitra, Branch, User, Dashboard, Booking, ...) --}}
+    <div class="bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-between px-2 py-1.5 space-x-1 overflow-x-auto no-scrollbar shadow-lg">
+      {{-- Buttons for main sections (order: Mitra, Notaris, Branch, User, Dashboard, Booking, More) --}}
       <button @click="toggleMobile('mitra')"
-        class="flex-0 px-3 py-2 text-xs text-center rounded-md hover:bg-gray-50">
-        🤝<div class="text-[10px]">Mitra</div>
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'mitra' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">Mitra</div>
+      </button>
+
+      <button @click="toggleMobile('notaris')"
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'notaris' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">Notaris</div>
       </button>
 
       <button @click="toggleMobile('branch')"
-        class="flex-0 px-3 py-2 text-xs text-center rounded-md hover:bg-gray-50">
-        🏢<div class="text-[10px]">Branch</div>
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'branch' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">Branch</div>
       </button>
 
       <button @click="toggleMobile('user')"
-        class="flex-0 px-3 py-2 text-xs text-center rounded-md hover:bg-gray-50">
-        👥<div class="text-[10px]">Users</div>
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'user' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">Users</div>
       </button>
 
       <button @click="toggleMobile('dashboard')"
-        class="flex-0 px-3 py-2 text-xs text-center rounded-md hover:bg-gray-50">
-        📊<div class="text-[10px]">Dashboard</div>
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'dashboard' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">Dashboard</div>
       </button>
 
       <button @click="toggleMobile('booking')"
-        class="flex-0 px-3 py-2 text-xs text-center rounded-md hover:bg-gray-50">
-        📅<div class="text-[10px]">Booking</div>
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'booking' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">Booking</div>
       </button>
 
       <button @click="toggleMobile('more')"
-        class="flex-0 px-3 py-2 text-xs text-center rounded-md hover:bg-gray-50">
-        ⋯<div class="text-[10px]">More</div>
+        class="flex-0 px-2.5 py-1.5 text-xs text-center rounded-xl transition"
+        :class="mobileActive === 'more' ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'">
+        <svg width="16" height="16" class="w-4 h-4 mx-auto" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+        <div class="text-[10px] mt-0.5">More</div>
       </button>
     </div>
 
     {{-- Mobile panel — muncul ketika mobileActive diset --}}
-    <div x-show="mobileActive" x-cloak x-transition class="fixed left-0 right-0 bottom-12 bg-white border-t border-gray-200 z-50 shadow-lg max-h-[60vh] overflow-y-auto no-scrollbar">
-      <div class="p-3 flex items-center justify-between border-b">
-        <strong class="text-sm">
-          <span x-text="mobileActive === 'mitra' ? '🤝 Mitra Management' : (mobileActive === 'branch' ? '🏢 Branch Management' : (mobileActive === 'user' ? '👥 User Management' : (mobileActive === 'dashboard' ? '📊 Dashboard' : (mobileActive === 'booking' ? '📅 Booking' : 'More'))))"></span>
+    <div x-show="mobileActive" x-cloak x-transition class="fixed left-0 right-0 bottom-14 bg-white/95 backdrop-blur-xl border-t border-slate-200 z-50 shadow-2xl max-h-[60vh] overflow-y-auto no-scrollbar rounded-t-2xl">
+      <div class="p-3.5 flex items-center justify-between border-b border-slate-100 bg-slate-50/50">
+        <strong class="text-xs font-bold text-slate-800 tracking-tight">
+          <span x-text="mobileActive === 'mitra' ? 'Mitra Management' : (mobileActive === 'notaris' ? 'Rekanan Notaris' : (mobileActive === 'branch' ? 'Branch Management' : (mobileActive === 'user' ? 'User Management' : (mobileActive === 'dashboard' ? 'Dashboard' : (mobileActive === 'booking' ? 'Booking' : 'Menu Lainnya')))))"></span>
         </strong>
-        <button @click="mobileActive = null" class="text-gray-600">Close</button>
+        <button @click="mobileActive = null" class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 text-xs">&times;</button>
       </div>
 
       <div class="p-3">
         {{-- konten dinamis berdasarkan mobileActive --}}
         <template x-if="mobileActive === 'mitra'">
-          <div class="space-y-2">
-            <a href="{{ route('superadmin.mitra.all') }}" class="block px-2 py-2 rounded hover:bg-gray-50">All Mitra</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Add New Mitra</a>
-            <a href="{{ route('superadmin.mitra.revenue-mitra') }}" class="block px-2 py-2 rounded hover:bg-gray-50">Revenue Share Report</a>
+          <div class="space-y-1.5 text-xs">
+            <a href="{{ route('superadmin.mitra.all') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.mitra.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">All Mitra</a>
+            <a href="#" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Add New Mitra</a>
+            <a href="{{ route('superadmin.mitra.revenue-mitra') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.mitra.revenue-mitra') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Revenue Share Report</a>
+          </div>
+        </template>
+
+        <template x-if="mobileActive === 'notaris'">
+          <div class="space-y-1.5 text-xs">
+            <a href="{{ route('superadmin.notaris.all') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.notaris.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Daftar Rekanan</a>
+            <a href="{{ route('superadmin.notaris.services') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.notaris.services') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Katalog Layanan</a>
+            <a href="{{ route('superadmin.notaris.requests') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.notaris.requests') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Pesanan Legalitas</a>
+            <a href="{{ route('superadmin.notaris.payouts') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.notaris.payouts') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Pencairan Komisi</a>
           </div>
         </template>
 
         <template x-if="mobileActive === 'branch'">
-          <div class="space-y-2">
-            <a href="{{ route('superadmin.branches.all') }}" class="block px-2 py-2 rounded hover:bg-gray-50">All Branches (Grouped by Mitra)</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Add New Branch</a>
-            <a href="{{ route('superadmin.branches.settings') }}" class="block px-2 py-2 rounded hover:bg-gray-50">Branch Settings</a>
+          <div class="space-y-1.5 text-xs">
+            <a href="{{ route('superadmin.branches.all') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.branches.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">All Branches (Grouped by Mitra)</a>
+            <a href="#" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Add New Branch</a>
+            <a href="{{ route('superadmin.branches.settings') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.branches.settings') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Branch Settings</a>
           </div>
         </template>
 
         <template x-if="mobileActive === 'user'">
-          <div class="space-y-2">
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">All Admins (Filter by Mitra/Branch)</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Add Admin</a>
-            <a href="{{ route('superadmin.user-management.user-activitylog-manage') }}" class="block px-2 py-2 rounded hover:bg-gray-50">Activity Log</a>
+          <div class="space-y-1.5 text-xs">
+            <a href="#" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">All Admins (Filter by Mitra/Branch)</a>
+            <a href="#" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Add Admin</a>
+            <a href="{{ route('superadmin.user-management.user-activitylog-manage') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.user-management.user-activitylog-manage') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Activity Log</a>
           </div>
         </template>
 
         <template x-if="mobileActive === 'dashboard'">
-          <div>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">📊 Dashboard</a>
+          <div class="text-xs">
+            <a href="{{ route('superadmin.dashboard') }}" class="block px-3 py-2 rounded-xl bg-orange-50 text-orange-600 font-bold">Dashboard</a>
           </div>
         </template>
 
         <template x-if="mobileActive === 'booking'">
-          <div class="space-y-2">
-            <a href="{{ route('superadmin.booking.all') }}" class="block px-2 py-2 rounded hover:bg-gray-50">All Bookings (All Branches)</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Booking Statistics</a>
-            <a href="{{ route('superadmin.booking.reports') }}" class="block px-2 py-2 rounded hover:bg-gray-50">Export Reports</a>
+          <div class="space-y-1.5 text-xs">
+            <a href="{{ route('superadmin.booking.all') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.booking.all') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">All Bookings</a>
+            <a href="{{ route('superadmin.booking.statistics') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.booking.statistics') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Booking Statistics</a>
+            <a href="{{ route('superadmin.booking.reports') }}" class="block px-3 py-2 rounded-xl transition {{ request()->routeIs('superadmin.booking.reports') ? 'bg-orange-50 text-orange-600 font-bold' : 'hover:bg-slate-50 text-slate-700 font-medium' }}">Export Reports</a>
           </div>
         </template>
 
         <template x-if="mobileActive === 'more'">
-          <div class="space-y-2">
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Room Management</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Content Management</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Pricing Management</a>
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Voucher & Promo</a>
-            <!-- <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Reports & Analytics</a> -->
-            <!-- <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Approval Center</a> -->
-            <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">System Settings</a>
-            <!-- <a href="#" class="block px-2 py-2 rounded hover:bg-gray-50">Activity Log</a> -->
+          <div class="space-y-1.5 text-xs">
+            <a href="{{ route('superadmin.room-management.all') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Room Management</a>
+            <a href="{{ route('superadmin.content-management.photos') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Content Management</a>
+            <a href="{{ route('superadmin.pricing-management.approval') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Pricing Approval</a>
+            <a href="{{ route('superadmin.voucher-promo.active') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Voucher & Promo</a>
+            <a href="{{ route('superadmin.reports.revenue') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Revenue Report</a>
+            <a href="{{ route('superadmin.reports.occupancy') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Occupancy Report</a>
+            <a href="{{ route('superadmin.user-management.user-activitylog-manage') }}" class="block px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-medium">Activity Log</a>
+            <a href="{{ route('superadmin.guide') }}" class="block px-3 py-2 rounded-xl bg-orange-50 font-bold text-orange-600">Manual Book & Guide</a>
+            <div class="pt-2 border-t border-slate-100">
+              <form action="{{ route('superadmin.logout') }}" method="POST">
+                @csrf
+                <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-bold text-xs transition cursor-pointer">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                  </svg>
+                  <span>Keluar (Logout)</span>
+                </button>
+              </form>
+            </div>
           </div>
         </template>
       </div>
     </div>
   </div>
-
-  @push('scripts')
-  <script>
-      document.addEventListener('DOMContentLoaded', function() {
-          // Toggle Branch Groups
-          window.toggleGroup = function(groupId) {
-              const content = document.getElementById(groupId + '-content');
-              const icon = document.getElementById(groupId + '-icon');
-              
-              if (content.style.display === 'none') {
-                  content.style.display = 'block';
-                  icon.classList.remove('rotate-[-90deg]');
-                  icon.classList.add('rotate-0');
-              } else {
-                  content.style.display = 'none';
-                  icon.classList.remove('rotate-0');
-                  icon.classList.add('rotate-[-90deg]');
-              }
-          };
-
-          // Dynamic Branch Filter based on Mitra
-          const mitraFilter = document.getElementById('mitraFilter');
-          const branchFilter = document.getElementById('branchFilter');
-
-          const branchData = {
-              '1': [
-                  { value: '1', text: 'Surabaya - Gubeng' },
-                  { value: '2', text: 'Surabaya - HR Muhammad' },
-                  { value: '3', text: 'Sidoarjo - Delta' }
-              ],
-              '2': [
-                  { value: '4', text: 'Jakarta - Senayan' },
-                  { value: '5', text: 'Jakarta - Sudirman' }
-              ],
-              '3': [
-                  { value: '6', text: 'Bandung - Dago' },
-                  { value: '7', text: 'Bandung - Riau' }
-              ]
-          };
-
-          if (mitraFilter && branchFilter) {
-              mitraFilter.addEventListener('change', function() {
-                  const mitraId = this.value;
-                  
-                  // Clear and add default option
-                  branchFilter.innerHTML = '<option value="">All Branches</option>';
-                  
-                  // Add branches based on selected mitra
-                  if (mitraId && branchData[mitraId]) {
-                      branchData[mitraId].forEach(branch => {
-                          const option = document.createElement('option');
-                          option.value = branch.value;
-                          option.textContent = branch.text;
-                          branchFilter.appendChild(option);
-                      });
-                  }
-
-                  // Show notification
-                  showNotification('Branch filter updated based on selected Mitra', 'info');
-              });
-          }
-
-          // View Room Details Modal
-          const viewRoomBtns = document.querySelectorAll('.viewRoomBtn');
-          const roomDetailModal = document.getElementById('roomDetailModal');
-          const closeRoomDetailBtns = document.querySelectorAll('.closeRoomDetailBtn');
-
-          viewRoomBtns.forEach(btn => {
-              btn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  roomDetailModal.classList.remove('hidden');
-                  document.body.style.overflow = 'hidden';
-                  
-                  // Simulate loading room data
-                  showNotification('Loading room details...', 'info');
-                  setTimeout(() => {
-                      showNotification('Room details loaded successfully', 'success');
-                  }, 500);
-              });
-          });
-
-          closeRoomDetailBtns.forEach(btn => {
-              btn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  roomDetailModal.classList.add('hidden');
-                  document.body.style.overflow = 'auto';
-              });
-          });
-
-          // Close modal on backdrop click
-          roomDetailModal?.addEventListener('click', function(e) {
-              if (e.target === roomDetailModal) {
-                  roomDetailModal.classList.add('hidden');
-                  document.body.style.overflow = 'auto';
-              }
-          });
-
-          // Apply Filter Button
-          const applyFilterBtn = document.querySelector('.bg-blue-600.text-white');
-          if (applyFilterBtn && applyFilterBtn.textContent.includes('Apply')) {
-              applyFilterBtn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  
-                  // Get filter values
-                  const mitra = document.getElementById('mitraFilter')?.value;
-                  const branch = document.getElementById('branchFilter')?.value;
-                  const serviceType = document.querySelector('select[class*="focus:ring-blue-500"]:nth-of-type(3)')?.value;
-                  const status = document.querySelector('select[class*="focus:ring-blue-500"]:nth-of-type(4)')?.value;
-                  const search = document.querySelector('input[placeholder*="Room number"]')?.value;
-
-                  // Build filter message
-                  let filterMsg = 'Applying filters: ';
-                  let filters = [];
-                  
-                  if (mitra) {
-                      const mitraText = document.getElementById('mitraFilter').selectedOptions[0].text;
-                      filters.push(`Mitra: ${mitraText}`);
-                  }
-                  if (branch) {
-                      const branchText = document.getElementById('branchFilter').selectedOptions[0].text;
-                      filters.push(`Branch: ${branchText}`);
-                  }
-                  if (serviceType) filters.push(`Service: ${serviceType}`);
-                  if (status) filters.push(`Status: ${status}`);
-                  if (search) filters.push(`Search: ${search}`);
-
-                  if (filters.length > 0) {
-                      filterMsg += filters.join(', ');
-                  } else {
-                      filterMsg = 'No filters applied - showing all rooms';
-                  }
-
-                  showNotification(filterMsg, 'success');
-
-                  // Simulate filtering
-                  setTimeout(() => {
-                      showNotification('Rooms filtered successfully', 'success');
-                  }, 800);
-              });
-          }
-
-          // Reset Filter Button
-          const resetFilterBtn = document.querySelector('.bg-gray-200.text-gray-700');
-          if (resetFilterBtn && resetFilterBtn.textContent.includes('Reset')) {
-              resetFilterBtn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  
-                  // Reset all filters
-                  if (mitraFilter) mitraFilter.value = '';
-                  if (branchFilter) branchFilter.innerHTML = '<option value="">All Branches</option>';
-                  
-                  const selects = document.querySelectorAll('select[class*="focus:ring-blue-500"]');
-                  selects.forEach(select => {
-                      if (select.id !== 'mitraFilter' && select.id !== 'branchFilter') {
-                          select.value = '';
-                      }
-                  });
-                  
-                  const searchInput = document.querySelector('input[placeholder*="Room number"]');
-                  if (searchInput) searchInput.value = '';
-
-                  showNotification('All filters have been reset', 'info');
-              });
-          }
-
-          // Group By Change
-          const groupBySelect = document.querySelector('select[class*="focus:ring-blue-500"]');
-          if (groupBySelect) {
-              groupBySelect.addEventListener('change', function() {
-                  const groupType = this.value;
-                  showNotification(`Grouping rooms by: ${groupType}`, 'info');
-                  
-                  // Simulate regrouping
-                  setTimeout(() => {
-                      showNotification('Rooms regrouped successfully', 'success');
-                  }, 500);
-              });
-          }
-
-          // Sort By Change
-          const sortBySelect = document.querySelectorAll('select[class*="focus:ring-blue-500"]')[1];
-          if (sortBySelect) {
-              sortBySelect.addEventListener('change', function() {
-                  const sortType = this.value;
-                  showNotification(`Sorting rooms by: ${sortType}`, 'info');
-                  
-                  // Simulate sorting
-                  setTimeout(() => {
-                      showNotification('Rooms sorted successfully', 'success');
-                  }, 500);
-              });
-          }
-
-          // Status Dashboard Button
-          const statusDashboardBtn = document.querySelector('button[class*="bg-blue-600"]:first-of-type');
-          if (statusDashboardBtn && statusDashboardBtn.textContent.includes('Dashboard')) {
-              statusDashboardBtn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  showNotification('Opening Room Status Dashboard...', 'info');
-                  
-                  setTimeout(() => {
-                      showNotification('Feature coming soon!', 'warning');
-                  }, 800);
-              });
-          }
-
-          // Quick Actions in Room Detail Modal
-          const setMaintenanceBtn = document.querySelector('.bg-orange-100');
-          const viewCalendarBtn = document.querySelector('.bg-blue-100');
-          const editDetailsBtn = document.querySelector('.bg-purple-100');
-
-          if (setMaintenanceBtn) {
-              setMaintenanceBtn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  if (confirm('Are you sure you want to set this room to maintenance mode?')) {
-                      showNotification('Room set to maintenance mode', 'warning');
-                      setTimeout(() => {
-                          roomDetailModal.classList.add('hidden');
-                          document.body.style.overflow = 'auto';
-                      }, 1500);
-                  }
-              });
-          }
-
-          if (viewCalendarBtn) {
-              viewCalendarBtn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  showNotification('Opening full calendar view...', 'info');
-                  setTimeout(() => {
-                      showNotification('Feature coming soon!', 'warning');
-                  }, 800);
-              });
-          }
-
-          if (editDetailsBtn) {
-              editDetailsBtn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  showNotification('Opening edit form...', 'info');
-                  setTimeout(() => {
-                      showNotification('Feature coming soon!', 'warning');
-                  }, 800);
-              });
-          }
-
-          // Pagination Buttons
-          const paginationBtns = document.querySelectorAll('button[class*="border-gray-300"]');
-          paginationBtns.forEach(btn => {
-              btn.addEventListener('click', function(e) {
-                  e.preventDefault();
-                  if (!this.disabled) {
-                      const pageText = this.textContent.trim();
-                      showNotification(`Loading page: ${pageText}`, 'info');
-                      
-                      // Simulate page load
-                      setTimeout(() => {
-                          showNotification('Page loaded successfully', 'success');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }, 500);
-                  }
-              });
-          });
-
-          // Search Input - Real-time search simulation
-          const searchInput = document.querySelector('input[placeholder*="Room number"]');
-          let searchTimeout;
-          
-          if (searchInput) {
-              searchInput.addEventListener('input', function() {
-                  clearTimeout(searchTimeout);
-                  
-                  const query = this.value;
-                  
-                  if (query.length > 0) {
-                      searchTimeout = setTimeout(() => {
-                          showNotification(`Searching for: ${query}...`, 'info');
-                      }, 500);
-                  }
-              });
-          }
-
-          // Notification Function
-          function showNotification(message, type = 'info') {
-              // Remove existing notification
-              const existingNotif = document.getElementById('notification');
-              if (existingNotif) {
-                  existingNotif.remove();
-              }
-
-              // Create notification element
-              const notification = document.createElement('div');
-              notification.id = 'notification';
-              notification.className = 'fixed top-4 right-4 z-[60] px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-slide-in';
-              
-              // Set colors based on type
-              const colors = {
-                  success: 'bg-green-500 text-white',
-                  error: 'bg-red-500 text-white',
-                  warning: 'bg-orange-500 text-white',
-                  info: 'bg-blue-500 text-white'
-              };
-              
-              notification.className += ' ' + (colors[type] || colors.info);
-              
-              // Set icon based on type
-              const icons = {
-                  success: '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>',
-                  error: '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path></svg>',
-                  warning: '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>',
-                  info: '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path></svg>'
-              };
-              
-              notification.innerHTML = `
-                  ${icons[type] || icons.info}
-                  <span>${message}</span>
-              `;
-              
-              document.body.appendChild(notification);
-              
-              // Auto remove after 3 seconds
-              setTimeout(() => {
-                  notification.style.opacity = '0';
-                  notification.style.transform = 'translateX(100%)';
-                  setTimeout(() => {
-                      notification.remove();
-                  }, 300);
-              }, 3000);
-          }
-
-          // Add CSS animation for notification
-          const style = document.createElement('style');
-          style.textContent = `
-              @keyframes slide-in {
-                  from {
-                      transform: translateX(100%);
-                      opacity: 0;
-                  }
-                  to {
-                      transform: translateX(0);
-                      opacity: 1;
-                  }
-              }
-              .animate-slide-in {
-                  animation: slide-in 0.3s ease-out;
-              }
-              #notification {
-                  transition: all 0.3s ease-out;
-              }
-          `;
-          document.head.appendChild(style);
-
-          console.log('All Rooms page initialized successfully!');
-      });
-  </script>
 
   {{-- utility CSS: hide scrollbar --}}
   <style>

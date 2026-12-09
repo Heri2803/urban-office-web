@@ -8,37 +8,39 @@ use App\Models\Location;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\ServicePrice;
+use App\Models\ServicePhoto;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
-use App\Models\Promo;
+use Illuminate\Support\Facades\DB;
+use App\Traits\RoomAvailabilityTrait;
 
 
 class BookingApiController extends Controller
 {
+    use RoomAvailabilityTrait;
+
     /**
      * Get all active cities
-     * 
+     *
      * @return JsonResponse
-     * 
+     *
      * Route: GET /api/cities
      * Example: /api/cities
      */
     public function getCities(): JsonResponse
     {
         try {
-            // Cache for 1 hour (cities don't change often)
-            $cities = Cache::remember('cities_list', 3600, function () {
-                return City::select('id', 'name', 'created_at')
-                    ->orderBy('name', 'asc')
-                    ->get();
-            });
-            
+            $cities = City::select('id', 'name', 'created_at')
+                ->orderBy('name', 'asc')
+                ->get();
+
             Log::info('Cities fetched successfully', ['count' => $cities->count()]);
-            
+
             return response()->json([
                 'success' => true,
                 'data' => $cities,
@@ -49,7 +51,7 @@ class BookingApiController extends Controller
             Log::error('Error fetching cities: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch cities',
@@ -60,18 +62,18 @@ class BookingApiController extends Controller
 
     /**
      * Get locations by city_id
-     * 
+     *
      * @param Request $request
      * @return JsonResponse
-     * 
+     *
      * Route: GET /api/locations?city_id={city_id}
      * Example: /api/locations?city_id=1
      */
-    public function getLocations(Request $request): JsonResponse
+        public function getLocations(Request $request): JsonResponse
     {
         try {
             $cityId = $request->query('city_id');
-            
+
             // Validation
             if (!$cityId) {
                 return response()->json([
@@ -90,21 +92,20 @@ class BookingApiController extends Controller
                     'errors' => ['city_id' => ['The selected city is invalid']]
                 ], 404);
             }
-            
-            // Cache per city for 30 minutes
-            $locations = Cache::remember("locations_city_{$cityId}", 1800, function () use ($cityId) {
-                return Location::select('id', 'city_id', 'name', 'address', 'created_at')
-                    ->where('city_id', $cityId)
-                    ->with('city:id,name')
-                    ->orderBy('name', 'asc')
-                    ->get();
-            });
-            
+
+            $locations = Location::withoutGlobalScopes()
+                ->select('id', 'city_id', 'name', 'address', 'created_at', 'is_active')
+                ->where('city_id', $cityId)
+                ->where('is_active', true)
+                ->with('city:id,name')
+                ->orderBy('name', 'asc')
+                ->get();
+
             Log::info('Locations fetched successfully', [
                 'city_id' => $cityId,
                 'count' => $locations->count()
             ]);
-            
+
             return response()->json([
                 'success' => true,
                 'data' => $locations,
@@ -116,7 +117,7 @@ class BookingApiController extends Controller
                 'city_id' => $request->query('city_id'),
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch locations',
@@ -124,429 +125,561 @@ class BookingApiController extends Controller
             ], 500);
         }
     }
-    
-    
-    private function computeRoomAvailability($roomId, $selectedDate, $selectedStartTime, $durationHours = 1)
-{
-    $selectedStart = Carbon::parse("$selectedDate $selectedStartTime");
-    $selectedEnd = $selectedStart->copy()->addHours($durationHours);
 
-    $transactions = Transaction::where('room_id', $roomId)
-        ->whereIn('status', ['pending', 'settlement'])
-        ->where('booking_date', $selectedDate)
-        ->get();
-
-    $hasConflict = false;
-
-    foreach ($transactions as $transaction) {
-        try {
-            // ⬇️⬇️⬇️ HANDLE CARBON OBJECT ⬇️⬇️⬇️
-            $bookingDate = $transaction->booking_date;
-            $startTime = $transaction->start_time;
-            
-            // Jika booking_date adalah Carbon object, format ke string
-            if ($bookingDate instanceof \Carbon\Carbon) {
-                $bookingDateString = $bookingDate->format('Y-m-d');
-            } else {
-                $bookingDateString = $bookingDate;
-            }
-            
-            $tStart = Carbon::parse($bookingDateString . ' ' . $startTime);
-            $tEnd = $tStart->copy()->addHours($transaction->jam);
-            
-            if ($selectedStart->lessThan($tEnd) && $selectedEnd->greaterThan($tStart)) {
-                $hasConflict = true;
-                break;
-            }
-            
-        } catch (\Exception $e) {
-            \Log::error('Error processing transaction in availability check', [
-                'transaction_id' => $transaction->id,
-                'booking_date' => $bookingDate,
-                'start_time' => $startTime,
-                'error' => $e->getMessage()
-            ]);
-            continue;
-        }
-    }
-
-    return !$hasConflict;
-}
-    
-    
-    /**
- * ✅ HITUNG status secara dinamis dari transactions
- * TIDAK ambil dari tabel rooms kecuali tidak ada booking
- */
-private function computeRoomStatus($roomId, $selectedDate = null, $selectedTime = null)
-{
-    \Log::info('🚀 🚀 🚀 COMPUTE ROOM STATUS CALLED 🚀 🚀 🚀', [
-        'room_id' => $roomId,
-        'selected_date' => $selectedDate,
-        'selected_time' => $selectedTime
-    ]);
-    
-    try {
-        $now = Carbon::now('Asia/Jakarta');
-        $userTime = $selectedDate && $selectedTime 
-            ? Carbon::parse($selectedDate . ' ' . $selectedTime, 'Asia/Jakarta')
-            : null;
-
-        Log::info('🔍 Computing room status FIXED', [
-            'room_id' => $roomId,
-            'selected_date' => $selectedDate,
-            'selected_time' => $selectedTime,
-            'now' => $now->format('Y-m-d H:i:s'),
-            'user_time' => $userTime ? $userTime->format('Y-m-d H:i:s') : 'null'
-        ]);
-        
-        // ✅ Ambil SEMUA transaksi aktif
-        $transactions = Transaction::where('room_id', $roomId)
-            ->whereIn('status', ['pending', 'settlement'])
-            ->get();
-
-        Log::info('📊 Transactions found', [
-            'room_id' => $roomId,
-            'transactions_count' => $transactions->count(),
-            'transaction_ids' => $transactions->pluck('id')->toArray()
-        ]);
-            
-        if ($transactions->isEmpty()) {
-            $room = Room::find($roomId);
-            $status = $room ? $room->status : 'available';
-            
-            Log::info('✅ No transactions - using room table status', [
-                'room_id' => $roomId,
-                'status' => $status
-            ]);
-            
-            return $status;
-        }
-        
-        // ✅ PRIORITAS 1: Cek OCCUPIED (booking sedang berjalan SEKARANG)
-        Log::info('🔍 Checking PRIORITY 1 - OCCUPIED');
-        foreach ($transactions as $transaction) {
-            $bookingDate = $transaction->booking_date instanceof Carbon 
-                ? $transaction->booking_date->format('Y-m-d') 
-                : $transaction->booking_date;
-            
-            $start = Carbon::parse($bookingDate . ' ' . $transaction->start_time, 'Asia/Jakarta');
-            $end = $this->calculateEndTime($transaction, 'Asia/Jakarta');
-            
-            if ($now->between($start, $end)) {
-                Log::info('🚨 OCCUPIED detected', [
-                    'room_id' => $roomId,
-                    'transaction_id' => $transaction->id,
-                    'start' => $start->format('Y-m-d H:i:s'),
-                    'end' => $end->format('Y-m-d H:i:s')
-                ]);
-                return 'occupied';
-            }
-        }
-        
-        // ✅ PRIORITAS 2: Cek BOOKED (untuk tanggal/waktu yang dipilih user)
-        if ($userTime) {
-            Log::info('🔍 Checking PRIORITY 2 - BOOKED for user time', [
-                'user_time' => $userTime->format('Y-m-d H:i:s')
-            ]);
-            
-            foreach ($transactions as $transaction) {
-                $bookingDate = $transaction->booking_date instanceof Carbon 
-                    ? $transaction->booking_date->format('Y-m-d') 
-                    : $transaction->booking_date;
-                
-                $start = Carbon::parse($bookingDate . ' ' . $transaction->start_time, 'Asia/Jakarta');
-                $end = $this->calculateEndTime($transaction, 'Asia/Jakarta');
-                
-                Log::info('   Checking transaction for BOOKED (user time)', [
-                    'transaction_id' => $transaction->id,
-                    'booking_date' => $bookingDate,
-                    'start' => $start->format('Y-m-d H:i:s'),
-                    'end' => $end->format('Y-m-d H:i:s'),
-                    'user_time' => $userTime->format('Y-m-d H:i:s'),
-                    'is_between' => $userTime->between($start, $end) ? 'YES' : 'NO'
-                ]);
-                
-                if ($userTime->between($start, $end)) {
-                    Log::info('❌ BOOKED - time conflict with user selection', [
-                        'room_id' => $roomId,
-                        'transaction_id' => $transaction->id,
-                        'user_time' => $userTime->format('Y-m-d H:i:s'),
-                        'booking_range' => $start->format('H:i') . '-' . $end->format('H:i')
-                    ]);
-                    return 'booked';
-                }
-            }
-        }
-        
-        // ✅ PRIORITAS 3: Cek BOOKED (booking aktif pada tanggal yang relevan) - **DIPERBAIKI**
-        Log::info('🔍 Checking PRIORITY 3 - Active bookings (FIXED)');
-        foreach ($transactions as $transaction) {
-            $bookingDate = $transaction->booking_date instanceof Carbon 
-                ? $transaction->booking_date->format('Y-m-d') 
-                : $transaction->booking_date;
-            
-            $start = Carbon::parse($bookingDate . ' ' . $transaction->start_time, 'Asia/Jakarta');
-            $end = $this->calculateEndTime($transaction, 'Asia/Jakarta');
-            
-            // Jika user mencari untuk tanggal yang sama dengan booking
-            if ($userTime && $userTime->isSameDay($start)) {
-                Log::info('   Checking same-day booking for user time', [
-                    'transaction_id' => $transaction->id,
-                    'start' => $start->format('Y-m-d H:i:s'),
-                    'end' => $end->format('Y-m-d H:i:s'),
-                    'user_time' => $userTime->format('Y-m-d H:i:s'),
-                    'is_user_time_before_end' => $userTime->lessThan($end) ? 'YES' : 'NO'
-                ]);
-                
-                // **FIX: Hanya return booked jika user_time SEBELUM booking berakhir**
-                if ($userTime->lessThan($end)) {
-                    Log::info('📅 BOOKED - active booking overlaps with user time', [
-                        'room_id' => $roomId,
-                        'transaction_id' => $transaction->id,
-                        'user_time' => $userTime->format('H:i:s'),
-                        'booking_ends' => $end->format('H:i:s')
-                    ]);
-                    return 'booked';
-                } else {
-                    Log::info('⏰ Booking ends before user time - AVAILABLE', [
-                        'room_id' => $roomId,
-                        'transaction_id' => $transaction->id,
-                        'booking_ends' => $end->format('H:i:s'),
-                        'user_time' => $userTime->format('H:i:s')
-                    ]);
-                }
-            }
-            
-            // Untuk case tanpa user time (default view) - cek booking hari ini
-            if (!$userTime && $start->isToday()) {
-                Log::info('   Checking today booking for current time', [
-                    'transaction_id' => $transaction->id,
-                    'start' => $start->format('Y-m-d H:i:s'),
-                    'end' => $end->format('Y-m-d H:i:s'),
-                    'now' => $now->format('Y-m-d H:i:s'),
-                    'is_now_before_end' => $now->lessThan($end) ? 'YES' : 'NO'
-                ]);
-                
-                if ($now->lessThan($end)) {
-                    Log::info('📅 BOOKED - active booking today', [
-                        'room_id' => $roomId,
-                        'transaction_id' => $transaction->id,
-                        'booking_ends' => $end->format('H:i:s'),
-                        'now' => $now->format('H:i:s')
-                    ]);
-                    return 'booked';
-                }
-            }
-        }
-        
-        // ✅ PRIORITAS 4: AVAILABLE
-        Log::info('✅ AVAILABLE - no conflicts', ['room_id' => $roomId]);
-        return 'available';
-        
-    } catch (\Exception $e) {
-        Log::error('❌ Error computing room status', [
-            'room_id' => $roomId,
-            'error' => $e->getMessage()
-        ]);
-        return 'available';
-    }
-}
-
-private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
-{
-    $bookingDate = $transaction->booking_date instanceof Carbon 
-        ? $transaction->booking_date->format('Y-m-d') 
-        : $transaction->booking_date;
-        
-    $start = Carbon::parse($bookingDate . ' ' . $transaction->start_time, $timezone);
-    $end = $start->copy();
-    
-    // ✅ Perhitungan durasi
-    if ($transaction->duration_type === 'yearly' && $transaction->tahun > 0) {
-        $end->addYears($transaction->tahun);
-    } elseif ($transaction->duration_type === 'monthly' && $transaction->bulan > 0) {
-        $end->addMonths($transaction->bulan);
-    } elseif ($transaction->duration_type === 'weekly' && $transaction->minggu > 0) {
-        $end->addWeeks($transaction->minggu);
-    } elseif ($transaction->duration_type === 'daily' && $transaction->hari > 0) {
-        $end->addDays($transaction->hari);
-    } elseif ($transaction->duration_type === 'hourly' && $transaction->jam > 0) {
-        $end->addHours($transaction->jam);
-    } else {
-        $end->addHour(); // Default 1 jam
-    }
-    
-    return $end;
-}
 
     /**
-     * Get available rooms by location_id and room_type
-     * 
-     * @param Request $request
-     * @return JsonResponse
-     * 
-     * Route: GET /api/rooms?location_id={location_id}&room_type={room_type}
-     * Example: /api/rooms?location_id=1&room_type=Private Office
+     * ✅ FIXED VERSION: Pisahkan logic "current status" vs "user selected time status"
      */
-        public function getRooms(Request $request): JsonResponse
-{
-    try {
-        \Log::info('🔍 [DEBUG] GET ROOMS API CALLED', [
-            'all_query_params' => $request->all(),
-            'location_id' => $request->query('location_id'),
-            'room_type' => $request->query('room_type'), 
-            'booking_date' => $request->query('booking_date'),
-            'start_time' => $request->query('start_time'),
-            'current_server_time' => now()->format('Y-m-d H:i:s')
-        ]);
+        private function computeRoomStatus(
+        $roomId,
+        $selectedDate = null,
+        $selectedTime = null,
+        $durationHours = 1
+    )
+    {
+        $logId = uniqid('status_');
 
-        $locationId = $request->query('location_id');
-        $roomTypeName = $request->query('room_type');
-        $bookingDate = $request->query('booking_date');
-        $startTime = $request->query('start_time');
-        
-        Log::info('Room API Parameters:', [
-            'location_id' => $locationId,
-            'room_type' => $roomTypeName,
-            'booking_date' => $bookingDate,
-            'start_time' => $startTime,
-        ]);
-        
-        // Validation
-        if (!$locationId || !$roomTypeName) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Location ID and Room Type are required',
-                'errors' => [
-                    'location_id' => !$locationId ? ['The location_id field is required'] : [],
-                    'room_type' => !$roomTypeName ? ['The room_type field is required'] : []
-                ]
-            ], 400);
-        }
+        try {
+            $now = Carbon::now('Asia/Jakarta');
 
-        // Validate location exists
-        $locationExists = Location::where('id', $locationId)->exists();
-        if (!$locationExists) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Location not found',
-                'errors' => ['location_id' => ['The selected location is invalid']]
-            ], 404);
-        }
+            if (config('private_office.enabled')) {
+                $date = $selectedDate ? Carbon::parse($selectedDate)->toDateString() : $now->toDateString();
+                $allocation = \Illuminate\Support\Facades\DB::table('po_room_allocations')->where('room_id', $roomId)->whereNull('released_at')
+                    ->where('start_date', '<=', $date)->where('end_date', '>=', $date)->exists();
+                if ($allocation) { return 'occupied'; }
+            }
 
-        // Get room_type_id from room_types table
-        $roomType = RoomType::where('name', $roomTypeName)->first();
-        if (!$roomType) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Room type not found',
-                'errors' => ['room_type' => ['The selected room type is invalid']]
-            ], 404);
-        }
-        
-        // ✅ HAPUS CACHE - langsung query
-        $rooms = Room::select(
-                'id', 
-                'location_id', 
-                'room_type_id',
-                'room_number', 
-                'capacity', 
-                'size_m2',
-                'status',
-                'floor',
-                'created_at'
-            )
-            ->where('location_id', $locationId)
-            ->where(function($query) use ($roomType) {
-                $query->where('room_type_id', $roomType->id);
-                
-                $query->orWhere(function($q) use ($roomType) {
-                    $q->whereNull('room_type_id')
-                      ->whereHas('servicePrices', function($subQuery) use ($roomType) {
-                          $subQuery->where('room_type_id', $roomType->id);
-                      });
-                });
-            })
-            ->with([
-                'location:id,name,city_id',
-                'location.city:id,name',
-                'roomType:id,name',
-                'servicePrices' => function($query) use ($roomType) {
-                    $query->where('room_type_id', $roomType->id);
+            // ✅ PRIORITAS TERTINGGI: cek MAINTENANCE dari tabel rooms
+            $room = Room::find($roomId);
+            if ($room && $room->status === 'maintenance') {
+                $inWindow = true;
+                if ($room->maintenance_start && $room->maintenance_end) {
+                    $refDate = $selectedDate
+                        ? Carbon::parse($selectedDate, 'Asia/Jakarta')->startOfDay()
+                        : $now->copy()->startOfDay();
+                    $mStart = Carbon::parse($room->maintenance_start, 'Asia/Jakarta')->startOfDay();
+                    $mEnd   = Carbon::parse($room->maintenance_end, 'Asia/Jakarta')->endOfDay();
+                    $inWindow = $refDate->gte($mStart) && $refDate->lte($mEnd);
                 }
-            ])
-            ->orderBy('floor', 'asc')
-            ->orderBy('room_number', 'asc')
-            ->get()
-            ->map(function ($room) use ($roomType, $bookingDate, $startTime) {
-                $displayRoomType = $room->room_type_id 
+                if ($inWindow) {
+                    \Log::info("🔧 [$logId] Room MAINTENANCE", ['room_id' => $roomId]);
+                    return 'maintenance';
+                }
+            }
+
+            // ✅ OVERRIDE MANUAL ADMIN: kolom rooms.status hanya bernilai occupied/booked
+            //    bila di-set manual dari Room Management (status occupied/booked dari
+            //    booking asli dihitung live dari transaksi di bawah). Hormati override ini
+            //    agar ruangan yang ditandai admin tidak tampil "available" di booking form.
+            if ($room && in_array($room->status, ['occupied', 'booked'], true)) {
+                \Log::info("🔒 [$logId] Room manual override status", [
+                    'room_id' => $roomId,
+                    'status'  => $room->status,
+                ]);
+                return $room->status;
+            }
+
+            // ✅ Ambil transaksi yang MEMBLOKIR ruangan: settlement (lunas) + pending
+            // yang masih aktif (sesi pembayaran belum kedaluwarsa). Disamakan dengan cek
+            // konflik saat submit (findRoomBookingConflict) agar dropdown & submit konsisten.
+            $blockingTransactions = Transaction::where('room_id', $roomId)
+                ->blockingAvailability($now)
+                ->orderBy('booking_date', 'asc')
+                ->orderBy('start_time', 'asc')
+                ->get();
+
+            // ✅ SCENARIO 1: User BELUM pilih waktu
+            if (!$selectedDate || !$selectedTime) {
+                \Log::info("🔍 [$logId] Checking CURRENT room status");
+
+                foreach ($blockingTransactions as $transaction) {
+                    if (empty($transaction->start_time) || empty($transaction->booking_date)) {
+                        \Log::warning("⚠️ [$logId] Skip transaksi rusak", ['txn_id' => $transaction->id]);
+                        continue;
+                    }
+
+                    $bookingDate = $this->ensureDateFormat($transaction->booking_date);
+                    $bookingStart = Carbon::createFromFormat(
+                        'Y-m-d H:i:s',
+                        $bookingDate . ' ' . $transaction->start_time,
+                        'Asia/Jakarta'
+                    );
+
+                    $bookingEnd = $this->calculateEndTime($transaction, 'Asia/Jakarta', $logId);
+
+                    // Sedang berlangsung sekarang?
+                    if ($now->between($bookingStart, $bookingEnd)) {
+                        // 'occupied' HANYA untuk booking LUNAS yang sedang berjalan.
+                        // Pending = hold pembayaran → tampil 'booked'.
+                        if ($transaction->status === 'settlement') {
+                            \Log::info("🚨 [$logId] CURRENT OCCUPIED - Room in use NOW (settled)");
+                            return 'occupied';
+                        }
+                        \Log::info("📅 [$logId] HELD (pending) - Room booked (unpaid hold)");
+                        return 'booked';
+                    }
+
+                    // Masih akan datang?
+                    if ($now->lessThan($bookingStart)) {
+                        \Log::info("📅 [$logId] FUTURE BOOKED - Room booked for future");
+                        return 'booked';
+                    }
+                }
+
+                return 'available';
+            }
+
+            // ✅ SCENARIO 2: User SUDAH pilih waktu
+            $userTime = Carbon::createFromFormat(
+                'Y-m-d H:i',
+                $selectedDate . ' ' . $selectedTime,
+                'Asia/Jakarta'
+            );
+            $userEndTime = $userTime->copy()->addHours($durationHours);
+
+            \Log::info("🔍 [$logId] Checking user time: {$userTime->format('Y-m-d H:i:s')}");
+
+            foreach ($blockingTransactions as $transaction) {
+                if (empty($transaction->start_time) || empty($transaction->booking_date)) {
+                    \Log::warning("⚠️ [$logId] Skip transaksi rusak", ['txn_id' => $transaction->id]);
+                    continue;
+                }
+
+                $bookingDate = $this->ensureDateFormat($transaction->booking_date);
+
+                $bookingStart = Carbon::createFromFormat(
+                    'Y-m-d H:i:s',
+                    $bookingDate . ' ' . $transaction->start_time,
+                    'Asia/Jakarta'
+                );
+
+                $bookingEnd = $this->calculateEndTime($transaction, 'Asia/Jakarta', $logId);
+
+                $hasOverlap = $this->hasTimeOverlap(
+                    $userTime,
+                    $userEndTime,
+                    $bookingStart,
+                    $bookingEnd,
+                    $logId
+                );
+
+                if ($hasOverlap) {
+                    // 'occupied' HANYA untuk booking LUNAS yang sedang berjalan sekarang.
+                    // Pending (hold) & booking masa depan → 'booked'.
+                    if ($transaction->status === 'settlement' && $now->between($bookingStart, $bookingEnd)) {
+                        \Log::info("🚨 [$logId] OCCUPIED - Overlap with CURRENT settled booking");
+                        return 'occupied';
+                    }
+                    \Log::info("📅 [$logId] BOOKED - Overlap (pending hold / future)");
+                    return 'booked';
+                }
+            }
+
+            \Log::info("✅ [$logId] AVAILABLE - No overlaps");
+            return 'available';
+
+        } catch (\Exception $e) {
+            \Log::error("❌ [$logId] Exception", ['error' => $e->getMessage()]);
+            return 'available';
+        }
+    }
+
+    /**
+     * ✅ HELPER: Ensure date is in correct format
+     */
+    private function ensureDateFormat($date)
+    {
+        if ($date instanceof Carbon) {
+            return $date->format('Y-m-d');
+        }
+
+        if (is_string($date)) {
+            // Coba parse berbagai format
+            try {
+                return Carbon::parse($date)->format('Y-m-d');
+            } catch (\Exception $e) {
+                return $date; // Return as-is
+            }
+        }
+
+        return $date;
+    }
+
+    // Function lainnya tetap sama
+    private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta', $logId = null)
+    {
+        try {
+            // ✅ LOG AWAL
+            \Log::info("🕐 [$logId] CALCULATE END TIME START", [
+                'transaction_id'         => $transaction->id,
+                'raw_booking_date'       => $transaction->booking_date,
+                'raw_start_time'         => $transaction->start_time,
+                'is_booking_date_carbon' => $transaction->booking_date instanceof Carbon ? 'YES' : 'NO',
+                'paket'                  => $transaction->paket,
+                'jam'                    => $transaction->jam,
+                'hari'                   => $transaction->hari,
+                'minggu'                 => $transaction->minggu,
+                'bulan'                  => $transaction->bulan,
+                'tahun'                  => $transaction->tahun,
+            ]);
+
+            $bookingDate = $transaction->booking_date instanceof Carbon
+                ? $transaction->booking_date->format('Y-m-d')
+                : $transaction->booking_date;
+
+            // ✅ DEBUG PARSING
+            $datetimeString = $bookingDate . ' ' . $transaction->start_time;
+            \Log::info("   [$logId] Parsing datetime", [
+                'datetime_string'        => $datetimeString,
+                'timezone'               => $timezone,
+                'booking_date_formatted' => $bookingDate,
+            ]);
+
+            $start = Carbon::createFromFormat(
+                'Y-m-d H:i:s',
+                $datetimeString,
+                $timezone
+            );
+
+            \Log::info("   [$logId] Start parsed", [
+                'start_carbon' => $start->format('Y-m-d H:i:s'),
+                'timezone'     => $start->timezoneName,
+            ]);
+
+            // ✅ HITUNG END via Trait (satu sumber logika dengan guard di TransactionController)
+            $end = $this->calcBookingEnd($transaction->paket, [
+                'jam'    => $transaction->jam,
+                'hari'   => $transaction->hari,
+                'minggu' => $transaction->minggu,
+                'bulan'  => $transaction->bulan,
+                'tahun'  => $transaction->tahun,
+            ], $start);
+
+            // ✅ FINAL RESULT
+            \Log::info("✅ [$logId] CALCULATE END TIME RESULT", [
+                'transaction_id'  => $transaction->id,
+                'paket'           => $transaction->paket,
+                'start'           => $start->format('Y-m-d H:i:s'),
+                'end'             => $end->format('Y-m-d H:i:s'),
+                'duration_hours'  => $start->diffInHours($end),
+                'duration_days'   => $start->diffInDays($end),
+                'timezone_used'   => $timezone,
+            ]);
+
+            return $end;
+
+        } catch (\Exception $e) {
+            \Log::error("❌ [$logId] Error in calculateEndTime", [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+            throw $e; // Re-throw untuk debugging
+        }
+    }
+
+        private function hasTimeOverlap($start1, $end1, $start2, $end2, $logId = null)
+    {
+        // ✅ DEBUG DETAILED
+        if ($logId) {
+            \Log::info("🔄 [$logId] OVERLAP CHECK DETAILED", [
+                'range1_user' => [
+                    'start' => $start1->format('Y-m-d H:i:s'),
+                    'end' => $end1->format('Y-m-d H:i:s'),
+                    'duration' => $start1->diffInMinutes($end1) . ' minutes',
+                ],
+                'range2_existing' => [
+                    'start' => $start2->format('Y-m-d H:i:s'),
+                    'end' => $end2->format('Y-m-d H:i:s'),
+                    'duration' => $start2->diffInMinutes($end2) . ' minutes',
+                ],
+                'comparisons' => [
+                    'start1_vs_end2' => [
+                        'values' => $start1->format('H:i:s') . ' < ' . $end2->format('H:i:s'),
+                        'result' => $start1->lessThan($end2),
+                        'message' => $start1->lessThan($end2)
+                            ? "User start is BEFORE existing end"
+                            : "User start is AFTER existing end",
+                    ],
+                    'end1_vs_start2' => [
+                        'values' => $end1->format('H:i:s') . ' > ' . $start2->format('H:i:s'),
+                        'result' => $end1->greaterThan($start2),
+                        'message' => $end1->greaterThan($start2)
+                            ? "User end is AFTER existing start"
+                            : "User end is BEFORE existing start",
+                    ],
+                ],
+            ]);
+        }
+
+        // ✅ OVERLAP LOGIC via Trait (satu sumber logika)
+        $overlap = $this->bookingsOverlap($start1, $end1, $start2, $end2);
+
+        if ($logId) {
+            \Log::info("🎯 [$logId] OVERLAP RESULT", [
+                'has_overlap' => $overlap ? '❌ YES' : '✅ NO',
+                'explanation' => $overlap
+                    ? "CONFLICT: User booking overlaps with existing booking"
+                    : "SAFE: User booking does not overlap",
+                'boundary_note' => "Note: If user starts exactly at existing end time, NO overlap.",
+            ]);
+        }
+
+        return $overlap;
+    }
+
+        /**
+         * Get available rooms by location_id and room_type
+         *
+         * @param Request $request
+         * @return JsonResponse
+         *
+         * Route: GET /api/rooms?location_id={location_id}&room_type={room_type}
+         * Example: /api/rooms?location_id=1&room_type=Private Office
+         */
+           public function getRooms(Request $request): JsonResponse
+    {
+        try {
+            // ✅ Extract all parameters
+            $locationId = $request->query('location_id');
+            $roomTypeName = $request->query('room_type');
+            $bookingDate = $request->query('booking_date');
+            $startTime = $request->query('start_time');
+            $durationHours = $request->query('duration_hours', 1); // ✅ NEW: Default 1 jam
+
+            // ✅ Enhanced logging with all parameters
+            \Log::info('🔍 [GET ROOMS API] Request received', [
+                'timestamp' => now()->format('Y-m-d H:i:s'),
+                'parameters' => [
+                    'location_id' => $locationId,
+                    'room_type' => $roomTypeName,
+                    'booking_date' => $bookingDate,
+                    'start_time' => $startTime,
+                    'duration_hours' => $durationHours, // ✅ LOG duration
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            // ✅ Validate required parameters
+            if (!$locationId || !$roomTypeName) {
+                \Log::warning('⚠️ [GET ROOMS API] Missing required parameters', [
+                    'location_id' => $locationId,
+                    'room_type' => $roomTypeName,
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Location ID and Room Type are required',
+                    'errors' => [
+                        'location_id' => !$locationId ? ['The location_id field is required'] : [],
+                        'room_type' => !$roomTypeName ? ['The room_type field is required'] : []
+                    ]
+                ], 400);
+            }
+
+            // ✅ Validate location exists & is active
+            $locationExists = Location::withoutGlobalScopes()
+                ->where('id', $locationId)
+                ->where('is_active', true)
+                ->exists();
+            if (!$locationExists) {
+                \Log::warning('⚠️ [GET ROOMS API] Location not found', [
+                    'location_id' => $locationId,
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Location not found',
+                    'errors' => ['location_id' => ['The selected location is invalid']]
+                ], 404);
+            }
+
+            // ✅ Get room_type_id from room_types table
+            $roomType = RoomType::where('name', $roomTypeName)->first();
+            if (!$roomType) {
+                \Log::warning('⚠️ [GET ROOMS API] Room type not found', [
+                    'room_type' => $roomTypeName,
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Room type not found',
+                    'errors' => ['room_type' => ['The selected room type is invalid']]
+                ], 404);
+            }
+
+            \Log::info('✅ [GET ROOMS API] Validation passed', [
+                'location_id' => $locationId,
+                'room_type_id' => $roomType->id,
+                'room_type_name' => $roomType->name,
+            ]);
+
+            // ✅ Query rooms with optimized eager loading
+            $rooms = Room::select(
+                    'id',
+                    'location_id',
+                    'room_type_id',
+                    'room_number',
+                    'capacity',
+                    'size_m2',
+                    'status',
+                    'floor',
+                    'created_at',
+                    'updated_at'
+                )
+                ->where('location_id', $locationId)
+                ->where(function($query) use ($roomType) {
+                    // Rooms with explicit room_type_id
+                    $query->where('room_type_id', $roomType->id);
+
+                    // OR multi-purpose rooms that have service prices for this room type
+                    $query->orWhere(function($q) use ($roomType) {
+                        $q->whereNull('room_type_id')
+                          ->whereHas('servicePrices', function($subQuery) use ($roomType) {
+                              $subQuery->where('room_type_id', $roomType->id);
+                          });
+                    });
+                })
+                ->with([
+                    'location:id,name,city_id,address',
+                    'location.city:id,name',
+                    'roomType:id,name',
+                    'servicePrices' => function($query) use ($roomType) {
+                        $query->where('room_type_id', $roomType->id)
+                              ->select('id', 'room_id', 'room_type_id', 'service_category_id', 'base_price', 'duration_type');
+                    }
+                ])
+                ->orderBy('floor', 'asc')
+                ->orderBy('room_number', 'asc')
+                ->get();
+
+            \Log::info('📊 [GET ROOMS API] Rooms query completed', [
+                'total_rooms_found' => $rooms->count(),
+            ]);
+
+            // ✅ Map rooms with accurate status computation
+            $processedRooms = $rooms->map(function ($room, $index) use ($roomType, $bookingDate, $startTime, $durationHours) {
+                \Log::info("🔄 [GET ROOMS API] Processing room #{$index}", [
+                    'room_id' => $room->id,
+                    'room_number' => $room->room_number,
+                ]);
+
+                // Determine display room type
+                $displayRoomType = $room->room_type_id
                     ? ($room->roomType->name ?? null)
                     : $roomType->name;
-                    
-                // ✅ Compute status dengan parameter user
-                $status = $this->computeRoomStatus($room->id, $bookingDate, $startTime);
-                
+
+                // ✅ CRITICAL FIX: Pass duration_hours to computeRoomStatus
+                $status = $this->computeRoomStatus(
+                    $room->id,
+                    $bookingDate,
+                    $startTime,
+                    $durationHours // ← ADDED: Duration parameter
+                );
+
+                \Log::info("   ✓ Room status computed", [
+                    'room_id' => $room->id,
+                    'computed_status' => $status,
+                    'original_status' => $room->status,
+                    'booking_date' => $bookingDate,
+                    'start_time' => $startTime,
+                    'duration_hours' => $durationHours,
+                ]);
+
+                // Check if room has service prices
                 $hasServicePrice = $room->servicePrices->isNotEmpty();
-                
+
+                // ✅ Return standardized room data
                 return [
                     'id' => $room->id,
                     'room_number' => $room->room_number,
                     'capacity' => $room->capacity,
                     'size_m2' => $room->size_m2,
                     'floor' => $room->floor,
-                    'status' => $status,
+                    'status' => $status, // ✅ Computed status (not from DB)
                     'room_type' => $displayRoomType,
                     'is_multi_purpose' => is_null($room->room_type_id),
-                    'is_selectable' => $status === 'available',
-                    'location' => $room->location->name ?? null,
+                    'is_selectable' => $status === 'available', // ✅ Only available rooms are selectable
+                    'location' => [
+                        'id' => $room->location->id ?? null,
+                        'name' => $room->location->name ?? null,
+                        'address' => $room->location->address ?? null,
+                    ],
                     'city' => $room->location->city->name ?? null,
                     'display_name' => "Ruang {$room->room_number} - Lantai {$room->floor} ({$room->capacity} orang, {$room->size_m2}m²)",
-                    'has_service_price' => $hasServicePrice
+                    'has_service_price' => $hasServicePrice,
+                    'service_prices_count' => $room->servicePrices->count(),
+                    'created_at' => $room->created_at ? $room->created_at->format('Y-m-d H:i:s') : null,
+                    'updated_at' => $room->updated_at ? $room->updated_at->format('Y-m-d H:i:s') : null,
                 ];
             });
-        
-        Log::info('Rooms fetched successfully', [
-            'location_id' => $locationId,
-            'room_type' => $roomTypeName,
-            'room_type_id' => $roomType->id,
-            'count' => $rooms->count()
-        ]);
-        
-        return response()->json([
-            'success' => true,
-            'data' => $rooms,
-            'count' => $rooms->count(),
-            'filters_applied' => [
-                'location_id' => $locationId,
-                'room_type_id' => $roomType->id,
-                'room_type_name' => $roomTypeName,
-                'booking_date' => $bookingDate,
-                'start_time' => $startTime
-            ]
-        ], 200);
 
-    } catch (\Exception $e) {
-        Log::error('Error fetching rooms: ' . $e->getMessage(), [
-            'location_id' => $request->query('location_id'),
-            'room_type' => $request->query('room_type'),
-            'trace' => $e->getTraceAsString()
-        ]);
-        
-        return response()->json([
-            'success' => false,
-            'message' => 'Failed to fetch rooms',
-            'error' => config('app.debug') ? $e->getMessage() : 'Internal server error'
-        ], 500);
+            // ✅ Count rooms by status for analytics
+            $statusCounts = $processedRooms->countBy('status');
+
+            \Log::info('✅ [GET ROOMS API] Rooms processed successfully', [
+                'total_rooms' => $processedRooms->count(),
+                'available_rooms' => $statusCounts['available'] ?? 0,
+                'booked_rooms' => $statusCounts['booked'] ?? 0,
+                'occupied_rooms' => $statusCounts['occupied'] ?? 0,
+                'filters_applied' => [
+                    'location_id' => $locationId,
+                    'room_type' => $roomTypeName,
+                    'booking_date' => $bookingDate,
+                    'start_time' => $startTime,
+                    'duration_hours' => $durationHours,
+                ]
+            ]);
+
+            // ✅ Return successful response
+            return response()->json([
+                'success' => true,
+                'data' => $processedRooms,
+                'count' => $processedRooms->count(),
+                'status_breakdown' => [
+                    'available' => $statusCounts['available'] ?? 0,
+                    'booked' => $statusCounts['booked'] ?? 0,
+                    'occupied' => $statusCounts['occupied'] ?? 0,
+                ],
+                'filters_applied' => [
+                    'location_id' => (int) $locationId,
+                    'room_type_id' => $roomType->id,
+                    'room_type_name' => $roomTypeName,
+                    'booking_date' => $bookingDate,
+                    'start_time' => $startTime,
+                    'duration_hours' => (int) $durationHours,
+                ],
+                'timestamp' => now()->format('Y-m-d H:i:s'),
+            ], 200);
+
+        } catch (\Exception $e) {
+            \Log::error('❌ [GET ROOMS API] Exception occurred', [
+                'error_message' => $e->getMessage(),
+                'error_file' => $e->getFile(),
+                'error_line' => $e->getLine(),
+                'location_id' => $request->query('location_id'),
+                'room_type' => $request->query('room_type'),
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch rooms',
+                'error' => config('app.debug') ? [
+                    'message' => $e->getMessage(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                ] : 'Internal server error'
+            ], 500);
+        }
     }
-}
 
     /**
      * Get room details by ID (for pricing calculation)
-     * 
+     *
      * @param int $id
      * @return JsonResponse
-     * 
+     *
      * Route: GET /api/rooms/{id}
      * Example: /api/rooms/1
      */
@@ -555,7 +688,7 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
         try {
             // ✅ TAMBAH: Ambil room_type dari query parameter
             $roomTypeName = $request->query('room_type');
-            
+
             $room = Room::with([
                     'location:id,name,address,city_id',
                     'location.city:id,name',
@@ -571,12 +704,12 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                     }
                 ])
                 ->select(
-                    'id', 
-                    'location_id', 
+                    'id',
+                    'location_id',
                     'room_type_id',
-                    'room_number', 
-                    'capacity', 
-                    'size_m2', 
+                    'room_number',
+                    'capacity',
+                    'size_m2',
                     'floor',
                     'created_at'
                 )
@@ -590,14 +723,14 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                     'errors' => ['room_id' => ['The selected room is invalid']]
                 ], 404);
             }
-            
+
             // ✅ VALIDASI: Cek apakah ruangan valid untuk room_type yang dipilih
             $isValidForRoomType = true;
             $validationMessage = null;
-            
+
             if ($roomTypeName) {
                 $roomType = RoomType::where('name', $roomTypeName)->first();
-                
+
                 if ($roomType) {
                     // Case 1: Ruangan punya room_type_id spesifik - harus match
                     if ($room->room_type_id && $room->room_type_id !== $roomType->id) {
@@ -614,7 +747,7 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                     }
                 }
             }
-            
+
             // Build detailed room info
             $roomDetails = [
                 'id' => $room->id,
@@ -638,13 +771,13 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                 'display_name' => "Ruang {$room->room_number} - Lantai {$room->floor}",
                 'full_description' => "Ruang {$room->room_number}, Lantai {$room->floor} - Kapasitas {$room->capacity} orang - Ukuran {$room->size_m2}m²"
             ];
-            
+
             Log::info('Room details fetched successfully', [
                 'room_id' => $id,
                 'room_type' => $roomTypeName,
                 'is_valid' => $isValidForRoomType
             ]);
-            
+
             // ✅ RETURN: Beri error jika ruangan tidak valid untuk tipe yang dipilih
             if (!$isValidForRoomType) {
                 return response()->json([
@@ -653,7 +786,7 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                     'errors' => ['room_type' => [$validationMessage ?? 'Invalid room type']]
                 ], 400);
             }
-            
+
             return response()->json([
                 'success' => true,
                 'data' => $roomDetails
@@ -665,7 +798,7 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                 'room_type' => $request->query('room_type'),
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch room details',
@@ -675,35 +808,68 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
     }
     /**
      * Get all room types
-     * 
+     *
      * @return JsonResponse
-     * 
+     *
      * Route: GET /api/room-types
      * Example: /api/room-types
      */
-    public function getRoomTypes(): JsonResponse
+    public function getRoomTypes(Request $request): JsonResponse
     {
         try {
-            // Cache for 1 hour
-            $roomTypes = Cache::remember('room_types_list', 3600, function () {
-                return RoomType::select('id', 'name', 'created_at')
-                    ->orderBy('name', 'asc')
-                    ->get();
-            });
-            
-            Log::info('Room types fetched successfully', ['count' => $roomTypes->count()]);
-            
+            $locationId = $request->query('location_id');
+
+            $allRoomTypes = RoomType::select('id', 'name', 'created_at')
+                ->orderBy('name', 'asc')
+                ->get();
+
+            if ($locationId) {
+                $locationPivot = DB::table('location_room_type')
+                    ->where('location_id', $locationId)
+                    ->get()
+                    ->keyBy('room_type_id');
+
+                $data = $allRoomTypes->map(function ($rt) use ($locationPivot) {
+                    $pivot = $locationPivot->get($rt->id);
+                    $isAvailable = $pivot ? (bool) $pivot->is_active : true;
+                    $reason = $pivot ? $pivot->reason : null;
+
+                    return [
+                        'id'           => $rt->id,
+                        'name'         => $rt->name,
+                        'is_available' => $isAvailable,
+                        'reason'       => $reason,
+                        'created_at'   => $rt->created_at,
+                    ];
+                });
+            } else {
+                $data = $allRoomTypes->map(function ($rt) {
+                    return [
+                        'id'           => $rt->id,
+                        'name'         => $rt->name,
+                        'is_available' => true,
+                        'reason'       => null,
+                        'created_at'   => $rt->created_at,
+                    ];
+                });
+            }
+
+            Log::info('Room types fetched successfully', [
+                'count' => $data->count(),
+                'location_id' => $locationId
+            ]);
+
             return response()->json([
                 'success' => true,
-                'data' => $roomTypes,
-                'count' => $roomTypes->count()
+                'data' => $data,
+                'count' => $data->count()
             ], 200);
 
         } catch (\Exception $e) {
             Log::error('Error fetching room types: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch room types',
@@ -715,22 +881,22 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
     /**
      * Clear cache for specific resources
      * (Admin only - add auth middleware)
-     * 
+     *
      * @param Request $request
      * @return JsonResponse
-     * 
+     *
      * Route: POST /api/cache/clear
      */
     public function clearCache(Request $request): JsonResponse
     {
         try {
             $type = $request->input('type', 'all');
-            
+
             switch ($type) {
                 case 'cities':
                     Cache::forget('cities_list');
                     break;
-                    
+
                 case 'locations':
                     // Clear all location caches
                     $cities = City::pluck('id');
@@ -738,24 +904,24 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                         Cache::forget("locations_city_{$cityId}");
                     }
                     break;
-                    
+
                 case 'rooms':
                     // Clear all room caches
                     Cache::flush(); // Or implement more specific cache keys
                     break;
-                    
+
                 case 'room_types':
                     Cache::forget('room_types_list');
                     break;
-                    
+
                 case 'all':
                 default:
                     Cache::flush();
                     break;
             }
-            
+
             Log::info('Cache cleared successfully', ['type' => $type]);
-            
+
             return response()->json([
                 'success' => true,
                 'message' => 'Cache cleared successfully',
@@ -764,7 +930,7 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
 
         } catch (\Exception $e) {
             Log::error('Error clearing cache: ' . $e->getMessage());
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to clear cache',
@@ -772,7 +938,8 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
             ], 500);
         }
     }
-    
+
+     // ✅ Ambil data service_prices berdasarkan room_id
     public function getServicePriceByRoom($roomId)
     {
         $servicePrice = ServicePrice::with(['room', 'roomType'])
@@ -792,20 +959,13 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
             'base_price' => $servicePrice->base_price,
             'coffee_break_option' => $servicePrice->coffee_break_option,
             'coffee_break_price' => $servicePrice->coffee_break_price,
-            'deposit'             => $servicePrice->deposit,
-            'created_at'          => $servicePrice->created_at,
-            'updated_at'          => $servicePrice->updated_at,
+            'deposit' => $servicePrice->deposit,
+            'created_at' => $servicePrice->created_at,
+            'updated_at' => $servicePrice->updated_at,
         ]);
     }
 
-    /**
-     * Check and validate promo code
-     * Dilindungi oleh PromoService — logika validasi sama dengan saat booking
-     *
-     * @param Request $request
-     * @return JsonResponse
-     */
-    public function checkPromo(Request $request): JsonResponse
+        public function checkPromo(Request $request): JsonResponse
     {
         try {
             $request->validate([
@@ -820,12 +980,9 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
             $roomType   = $request->room_type;
             $subtotal   = (float) $request->subtotal;
 
-            // Ambil user_id jika user sudah login (untuk cek usage_per_user)
-            /** @var \App\Models\User|null $user */
             $user   = auth()->user();
             $userId = $user?->id;
 
-            /** @var \App\Services\PromoService $promoService */
             $promoService = app(\App\Services\PromoService::class);
 
             $result = $promoService->validate($promoCode, $userId, $subtotal, $locationId, $roomType);
@@ -837,7 +994,6 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                 ], 400);
             }
 
-            /** @var \App\Models\Promo $promo */
             $promo          = $result['promo'];
             $discountAmount = $result['discount_amount'];
 
@@ -861,10 +1017,10 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
-            Log::error('Error checking promo: ' . $e->getMessage(), [
+            \Log::error('Error checking promo: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat mengecek promo.',
@@ -872,6 +1028,109 @@ private function calculateEndTime($transaction, $timezone = 'Asia/Jakarta')
             ], 500);
         }
     }
-    
 
-}
+    /**
+     * Ambil foto Room Card (customer) dari tabel service_photos.
+     *
+     * Dipanggil oleh bookingform (loadRoomCardPhotos) saat user memilih
+     * lokasi cabang + tipe ruangan (+ ruangan spesifik bila ada).
+     *
+     * Query string:
+     *  - location_id (required) : id cabang
+     *  - room_type   (required) : NAMA tipe ruangan, mis. "Private Office"
+     *  - room_id     (optional) : id ruangan spesifik
+     *
+     * Response: { success: true, data: ["<url>", ...] }
+     * Bila tidak ada foto, data = [] agar frontend memakai gambar default.
+     *
+     * Route: GET /room-photos
+     */
+    public function getServicePhotos(Request $request): JsonResponse
+    {
+        try {
+            $locationId   = $request->query('location_id');
+            $roomTypeName = $request->query('room_type');
+            $roomId       = $request->query('room_id');
+
+            // Lokasi & tipe wajib. Bila kurang → kembalikan kosong (bukan error)
+            // supaya roomcard cukup menampilkan gambar default.
+            if (!$locationId || !$roomTypeName) {
+                return response()->json(['success' => true, 'data' => []], 200);
+            }
+
+            // Konversi nama tipe ruangan → id (frontend mengirim nama).
+            $roomTypeId = RoomType::where('name', $roomTypeName)->value('id');
+
+            if (!$roomTypeId) {
+                return response()->json(['success' => true, 'data' => []], 200);
+            }
+
+            $baseQuery = function () use ($locationId, $roomTypeId) {
+                return ServicePhoto::where('location_id', $locationId)
+                    ->where('room_type_id', $roomTypeId)
+                    ->orderBy('is_primary', 'desc')
+                    ->orderBy('created_at', 'asc');
+            };
+
+            $photos = collect();
+
+            // 1) Ruangan spesifik dipilih → utamakan fotonya.
+            if ($roomId) {
+                $photos = $baseQuery()->where('room_id', $roomId)->get();
+            }
+
+            // 2) Fallback: foto level tipe+lokasi (tanpa room spesifik).
+            if ($photos->isEmpty()) {
+                $photos = $baseQuery()->whereNull('room_id')->get();
+            }
+
+            // 3) Fallback terakhir: foto apa pun untuk tipe+lokasi ini.
+            if ($photos->isEmpty()) {
+                $photos = $baseQuery()->get();
+            }
+
+            // Susun daftar URL sebagai path ROOT-RELATIVE (mis. "/storage/...").
+            // Kita sengaja membuang host: Storage::url()/file_url ikut APP_URL yang
+            // bisa berbeda dari domain yang sedang dibuka (localhost vs ngrok vs
+            // production) sehingga gambar gagal dimuat lintas-origin. Dengan path
+            // relatif, browser memuat dari domain aktif — benar di semua environment.
+            $urls = $photos->map(function ($photo) {
+                $source = null;
+
+                if (!empty($photo->file_path)) {
+                    $source = Storage::disk('public')->url($photo->file_path);
+                } elseif (!empty($photo->file_url)) {
+                    $source = $photo->file_url;
+                }
+
+                if (empty($source)) {
+                    return null;
+                }
+
+                // Ambil hanya bagian path (+ query bila ada), buang skema & host.
+                $path = parse_url($source, PHP_URL_PATH);
+                if (!$path) {
+                    return $source; // fallback: pakai apa adanya
+                }
+
+                $query = parse_url($source, PHP_URL_QUERY);
+                return $query ? $path . '?' . $query : $path;
+            })->filter()->values()->all();
+
+            return response()->json(['success' => true, 'data' => $urls], 200);
+
+        } catch (\Exception $e) {
+            Log::error('Error fetching service photos: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            // Jangan menjatuhkan halaman: kembalikan kosong agar pakai default.
+            return response()->json([
+                'success' => false,
+                'data'    => [],
+                'error'   => config('app.debug') ? $e->getMessage() : 'Internal server error'
+            ], 200);
+        }
+    }
+
+}

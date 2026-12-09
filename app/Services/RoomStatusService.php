@@ -72,9 +72,17 @@ class RoomStatusService
         $roomsToAvailable = array_diff($expiredRoomIds, $activeRoomIds);
         
         if (!empty($roomsToAvailable)) {
+            // 🔒 FIX: Jangan timpa override manual admin.
+            // Cron ini hanya bertugas MEMBEBASKAN ruangan yang booking-nya sudah lewat,
+            // dan hanya pernah menulis 'available'. Status 'occupied' / 'booked' /
+            // 'maintenance' di kolom rooms.status HANYA berasal dari aksi manual admin
+            // (Room Management), karena status berbasis-booking dihitung live dan tidak
+            // dipersist. Maka ruangan yang sedang di-override manual harus dilewati agar
+            // tidak balik jadi 'available' setiap menit.
             $updatedCount = Room::whereIn('id', $roomsToAvailable)
+                ->whereNotIn('status', ['occupied', 'booked', 'maintenance'])
                 ->update(['status' => 'available']);
-            
+
             Log::info("✅ Updated {$updatedCount} rooms to AVAILABLE", [
                 'room_ids' => $roomsToAvailable
             ]);

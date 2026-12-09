@@ -45,4 +45,34 @@ class RoomType extends Model
     {
         return $this->belongsToMany(ServiceHighlight::class, 'service_highlight_room_type');
     }
+
+    public function serviceCategory()
+    {
+        return $this->belongsTo(ServiceCategory::class, 'service_category_id');
+    }
+
+    public function highlights()
+    {
+        return $this->belongsToMany(
+            ServiceHighlight::class,
+            'service_highlight_room_type',
+            'room_type_id',
+            'service_highlight_id'
+        )->withTimestamps();
+    }
+
+    public function locations()
+    {
+        return $this->belongsToMany(Location::class, 'location_room_type')
+                    ->withPivot('is_active', 'reason')
+                    ->withTimestamps();
+    }
+
+    public function isAvailableAtLocation($locationId): bool
+    {
+        return $this->locations()
+                    ->where('locations.id', $locationId)
+                    ->wherePivot('is_active', true)
+                    ->exists();
+    }
 }

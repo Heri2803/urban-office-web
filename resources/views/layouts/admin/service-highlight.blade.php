@@ -198,6 +198,90 @@
                         </template>
                     </div>
 
+                    {{-- Pagination Controls --}}
+                    <div x-show="getAllHighlightsForService(roomType.id).length > pagination.itemsPerPage"
+                         class="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 pt-4 border-t border-gray-200">
+                        {{-- Page Info - Mobile: lebih kecil --}}
+                        <div class="text-xs text-gray-600 mb-2 sm:mb-0 text-center sm:text-left">
+                            <span class="font-semibold"
+                                  x-text="Math.min((pagination.currentPage - 1) * pagination.itemsPerPage + 1, pagination.totalItems)">
+                            </span>
+                            -
+                            <span class="font-semibold"
+                                  x-text="Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)">
+                            </span>
+                            of
+                            <span class="font-semibold" x-text="pagination.totalItems"></span>
+                            <span class="hidden sm:inline"> highlights</span>
+                            <span class="sm:hidden"> items</span>
+                        </div>
+
+                        {{-- Pagination Buttons - Mobile: sederhana --}}
+                        <div class="flex items-center gap-1">
+
+                            {{-- Desktop: Show full pagination --}}
+                            <div class="hidden sm:flex items-center gap-1">
+                                {{-- Your existing desktop pagination code --}}
+                                <button
+                                    @click="pagination.currentPage--; getHighlightsForService(roomType.id)"
+                                    :disabled="pagination.currentPage === 1"
+                                    :class="pagination.currentPage === 1 ?
+                                        'opacity-50 cursor-not-allowed' :
+                                        'hover:bg-gray-100 hover:text-gray-700'"
+                                    class="p-2 rounded-lg text-gray-600 transition"
+                                    aria-label="Previous page"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                                    </svg>
+                                </button>
+
+                                <div class="flex items-center gap-1">
+                                    <template x-for="page in getPageNumbers(roomType.id)" :key="page">
+                                        <button
+                                            @click="pagination.currentPage = page; getHighlightsForService(roomType.id)"
+                                            :class="page === pagination.currentPage ?
+                                                'bg-blue-600 text-white' :
+                                                'text-gray-600 hover:bg-gray-100'"
+                                            class="w-8 h-8 rounded-lg text-sm font-medium transition flex items-center justify-center"
+                                            :aria-current="page === pagination.currentPage ? 'page' : false"
+                                            x-text="page"
+                                        ></button>
+                                    </template>
+                                </div>
+
+                                <button
+                                    @click="pagination.currentPage++; getHighlightsForService(roomType.id)"
+                                    :disabled="pagination.currentPage >= Math.ceil(getAllHighlightsForService(roomType.id).length / pagination.itemsPerPage)"
+                                    :class="pagination.currentPage >= Math.ceil(getAllHighlightsForService(roomType.id).length / pagination.itemsPerPage) ?
+                                        'opacity-50 cursor-not-allowed' :
+                                        'hover:bg-gray-100 hover:text-gray-700'"
+                                    class="p-2 rounded-lg text-gray-600 transition"
+                                    aria-label="Next page"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        {{-- Items Per Page - Mobile: dropdown lebih kecil --}}
+                        <div class="flex items-center gap-2 mt-2 sm:mt-0">
+                            <span class="text-xs text-gray-600 hidden xs:inline">Show:</span>
+                            <span class="text-xs text-gray-600 xs:hidden">Per page:</span>
+                            <select
+                                x-model="pagination.itemsPerPage"
+                                @change="pagination.currentPage = 1; getHighlightsForService(roomType.id)"
+                                class="text-xs border border-gray-300 rounded-lg px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 max-w-[80px]"
+                            >
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                            </select>
+                        </div>
+                    </div>
+
                     {{-- Empty State --}}
                     <div 
                         x-show="getHighlightsForService(roomType.id).length === 0"
@@ -276,45 +360,128 @@
                         </div>
                     </div>
 
-                    {{-- Room Type Selection --}}
-                    <div x-show="!highlightForm.show_in_all_services" class="space-y-3">
-                        <label class="block text-sm font-medium text-gray-700">
-                            Select Services <span class="text-red-500">*</span>
-                        </label>
-                        <p class="text-xs text-gray-500 mb-2">Choose which services should display this highlight</p>
-                        
-                        <div class="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto p-1">
-                            <template x-for="roomType in roomTypes" :key="roomType.id">
-                                <label class="flex items-center gap-3 p-2 border border-gray-200 rounded hover:bg-gray-50 cursor-pointer transition">
-                                    <input 
-                                        type="checkbox" 
-                                        x-model="highlightForm.selected_room_types" 
-                                        :value="roomType.id"
-                                        class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                    >
-                                    <span class="text-sm text-gray-700 flex items-center gap-2">
-                                        <span x-text="roomType.icon || '🏢'"></span>
-                                        <span x-text="roomType.name"></span>
-                                    </span>
-                                </label>
-                            </template>
+                    {{-- SERVICE CATEGORIES & SPECIFIC SERVICES SECTION --}}
+                    <div x-show="!highlightForm.show_in_all_services" class="space-y-4">
+                        {{-- Option 1: Service Categories --}}
+                        <div class="space-y-3">
+                            <label class="block text-sm font-medium text-gray-700">
+                                Option 1: Select Service Categories
+                                <span class="text-xs text-gray-500 font-normal ml-2">(Recommended for grouping)</span>
+                            </label>
+                            <p class="text-xs text-gray-500 mb-2">Choose entire categories to apply to all services within them</p>
+
+                            <div class="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto p-1 border border-gray-200 rounded-lg bg-gray-50">
+                                <template x-for="category in serviceCategories" :key="category.id">
+                                    <label class="flex items-center gap-3 p-2 bg-white rounded border border-gray-200 hover:bg-gray-50 cursor-pointer transition">
+                                        <input
+                                            type="checkbox"
+                                            x-model="highlightForm.selected_categories"
+                                            :value="category.id"
+                                            class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                        >
+                                        <span class="text-sm text-gray-700 flex items-center gap-1">
+                                            <span x-text="getCategoryIcon(category.name)"></span>
+                                            <span x-text="category.name"></span>
+                                            <span class="text-xs text-gray-500 ml-1">
+                                                (<span x-text="category.room_types?.length || 0"></span> services)
+                                            </span>
+                                        </span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Separator --}}
+                        <div class="flex items-center">
+                            <div class="flex-1 border-t border-gray-300"></div>
+                            <span class="px-3 text-xs text-gray-500 font-medium">AND/OR</span>
+                            <div class="flex-1 border-t border-gray-300"></div>
+                        </div>
+
+                        {{-- Option 2: Specific Room Types (From Original) --}}
+                        <div class="space-y-3">
+                            <label class="block text-sm font-medium text-gray-700">
+                                Option 2: Select Specific Services
+                                <span class="text-xs text-gray-500 font-normal ml-2">(Choose individual services)</span>
+                            </label>
+                            <p class="text-xs text-gray-500 mb-2">Pick specific services from the list below</p>
+
+                            <div class="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto p-1">
+                                <template x-for="roomType in roomTypes" :key="roomType.id">
+                                    <label class="flex items-center gap-3 p-2 border border-gray-200 rounded hover:bg-gray-50 cursor-pointer transition">
+                                        <input
+                                            type="checkbox"
+                                            x-model="highlightForm.selected_room_types"
+                                            :value="roomType.id"
+                                            class="rounded border-gray-300 text-green-600 focus:ring-green-500"
+                                        >
+                                        <span class="text-sm text-gray-700 flex items-center gap-2">
+                                            <span x-text="roomType.icon || '🏢'"></span>
+                                            <span x-text="roomType.name"></span>
+                                        </span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Validation Message --}}
+                        <div x-show="!highlightForm.show_in_all_services &&
+                                     highlightForm.selected_categories.length === 0 &&
+                                     highlightForm.selected_room_types.length === 0"
+                             class="p-2 bg-yellow-50 rounded border border-yellow-200">
+                            <p class="text-xs text-yellow-700">
+                                ⚠️ <span class="font-medium">Required:</span> Please select at least one category or specific service.
+                            </p>
                         </div>
                     </div>
 
-                    {{-- Room Selection --}}
-                    <div x-show="!highlightForm.show_in_all_services && highlightForm.selected_room_types.length > 0" class="space-y-3">
+                    {{-- Room Selection (Specific Rooms) --}}
+                    <div x-show="!highlightForm.show_in_all_services &&
+                                (highlightForm.selected_categories.length > 0 || highlightForm.selected_room_types.length > 0)"
+                         class="space-y-3">
                         <label class="block text-sm font-medium text-gray-700">
                             Select Specific Rooms (Optional)
                         </label>
                         <p class="text-xs text-gray-500 mb-2">
-                            Choose specific rooms. Leave empty for all rooms in selected services.
+                            Choose specific rooms within selected services.
                         </p>
                         
                         <div class="space-y-2 max-h-48 overflow-y-auto p-1">
+                            {{-- Rooms for selected categories --}}
+                            <template x-for="categoryId in highlightForm.selected_categories" :key="categoryId">
+                                <div class="border border-gray-200 rounded-lg p-2 bg-gray-50">
+                                    <p class="text-xs font-medium text-gray-800 mb-2 flex items-center gap-1">
+                                        <span x-text="getCategoryIcon(getCategoryName(categoryId))"></span>
+                                        <span x-text="getCategoryName(categoryId) + ' Rooms'"></span>
+                                    </p>
+                                    <div class="space-y-1">
+                                        <template x-for="room in getRoomsByCategory(categoryId)" :key="room.id">
+                                            <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    x-model="highlightForm.selected_rooms"
+                                                    :value="room.id"
+                                                    class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                                >
+                                                <span class="text-xs text-gray-700 flex-1" x-text="room.room_number"></span>
+
+                                                <template x-if="room.capacity">
+                                                    <span class="text-xs text-gray-500" x-text="'👥 ' + room.capacity"></span>
+                                                </template>
+                                                <template x-if="room.floor">
+                                                    <span class="text-xs text-gray-500" x-text="'🏢 ' + room.floor"></span>
+                                                </template>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+
+                            {{-- Rooms for selected specific room types --}}
                             <template x-for="roomTypeId in highlightForm.selected_room_types" :key="roomTypeId">
                                 <div class="border border-gray-200 rounded-lg p-2 bg-gray-50">
                                     <p class="text-xs font-medium text-gray-800 mb-2" 
-                                    x-text="getRoomTypeName(roomTypeId) + ' Rooms'">
+                                       x-text="getRoomTypeName(roomTypeId) + ' Rooms'">
                                     </p>
                                     <div class="space-y-1">
                                         <template x-for="room in getRoomsByType(roomTypeId)" :key="room.id">
@@ -325,10 +492,8 @@
                                                     :value="room.id"
                                                     class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                                                 >
-                                                {{-- Gunakan room_number sebagai nama --}}
                                                 <span class="text-xs text-gray-700 flex-1" x-text="room.room_number"></span>
                                                 
-                                                {{-- Tampilkan additional info jika ada --}}
                                                 <template x-if="room.capacity">
                                                     <span class="text-xs text-gray-500" x-text="'👥 ' + room.capacity"></span>
                                                 </template>
@@ -359,8 +524,8 @@
                     <div class="flex flex-col sm:flex-row gap-2 pt-4 border-t border-gray-200">
                         <button 
                             @click="saveHighlight()"
-                            :disabled="!highlightForm.name || loading"
-                            :class="!highlightForm.name || loading ? 'bg-gray-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
+                            :disabled="!highlightForm.name || loading || (!highlightForm.show_in_all_services && highlightForm.selected_categories.length === 0 && highlightForm.selected_room_types.length === 0)"
+                            :class="(!highlightForm.name || loading || (!highlightForm.show_in_all_services && highlightForm.selected_categories.length === 0 && highlightForm.selected_room_types.length === 0)) ? 'bg-gray-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
                             class="flex-1 px-4 py-2.5 text-white rounded-lg font-semibold transition text-sm flex items-center justify-center gap-2 order-2 sm:order-1"
                         >
                             <svg x-show="loading" class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -469,6 +634,13 @@ function serviceHighlights() {
         roomTypes: [],
         highlights: [],
         rooms: [],
+        serviceCategories: [],
+        pagination: {
+            currentPage: 1,
+            itemsPerPage: 10,
+            totalItems: 0,
+        },
+        paginatedHighlights: [],
         
         // Form & Selection
         selectedRoomType: null,
@@ -479,6 +651,7 @@ function serviceHighlights() {
             description: '',
             is_active: true,
             show_in_all_services: false,
+            selected_categories: [],
             selected_room_types: [],
             selected_rooms: []
         },
@@ -490,6 +663,14 @@ function serviceHighlights() {
             if (this.roomTypes.length > 0) {
                 this.activeTab = this.roomTypes[0].id;
             }
+
+            // Watch for activeTab changes
+            this.$watch('activeTab', (newTab) => {
+                if (newTab) {
+                    this.pagination.currentPage = 1;
+                    this.updatePagination(newTab);
+                }
+            });
         },
 
         // Load data from backend
@@ -503,6 +684,7 @@ function serviceHighlights() {
                     this.roomTypes = result.data.roomTypes;
                     this.highlights = result.data.highlights;
                     this.rooms = result.data.rooms;
+                    this.serviceCategories = result.data.serviceCategories || [];
                 } else {
                     this.showToastMessage('Failed to load data', 'error');
                 }
@@ -516,20 +698,34 @@ function serviceHighlights() {
 
         // Get highlights count for a room type
         getHighlightCount(roomTypeId) {
-            return this.getHighlightsForService(roomTypeId).length;
+            return this.getAllHighlightsForService(roomTypeId).length;
         },
 
-        // Get highlights for specific service (max 5)
-        getHighlightsForService(roomTypeId) {
-            const serviceHighlights = this.highlights.filter(highlight => {
+        // Get highlights for specific service
+        getAllHighlightsForService(roomTypeId) {
+            return this.highlights.filter(highlight => {
                 if (highlight.show_in_all_services) return true;
-                
-                // Check if highlight is applied to this room type
-                return highlight.room_types.some(rt => rt.id === roomTypeId);
+                return highlight.room_types?.some(rt => rt.id === roomTypeId);
             });
+        },
+
+        getHighlightsForService(roomTypeId) {
+            // Method ini sekarang hanya untuk UI display
+            // Panggil updatePagination untuk menghitung ulang
+            return this.updatePagination(roomTypeId);
+        },
+
+        // Method untuk update pagination
+        updatePagination(roomTypeId) {
+            const allHighlights = this.getAllHighlightsForService(roomTypeId);
+            this.pagination.totalItems = allHighlights.length;
+
+            const start = (this.pagination.currentPage - 1) * this.pagination.itemsPerPage;
+            const end = start + this.pagination.itemsPerPage;
+
+            this.paginatedHighlights = allHighlights.slice(start, end);
             
-            // Return max 5 highlights
-            return serviceHighlights.slice(0, 5);
+            return this.paginatedHighlights;
         },
 
         // Di Alpine.js - update method getRoomsByType
@@ -574,36 +770,60 @@ function serviceHighlights() {
                 description: '',
                 is_active: true,
                 show_in_all_services: false,
+                selected_categories: [], // ✅ NEW
                 selected_room_types: roomType ? [roomType.id] : [],
                 selected_rooms: []
             };
+
+            // ✅ NEW: Auto-select category jika room type punya category
+            if (roomType && roomType.service_category_id) {
+                this.highlightForm.selected_categories = [roomType.service_category_id];
+            }
+
             this.showModal = true;
         },
 
         async editHighlight(highlight) {
             console.log('Editing highlight:', highlight);
-            console.log('Current active tab:', this.activeTab);
             
             this.editingHighlight = highlight;
             
+            const categoriesFromHighlight = highlight.service_categories?.map(sc => parseInt(sc.id)) || [];
+
             // Default form values
             this.highlightForm = {
                 name: highlight.name,
                 description: highlight.description || '',
                 is_active: highlight.is_active,
                 show_in_all_services: highlight.show_in_all_services,
+                selected_categories: categoriesFromHighlight, // ← Pakai yang dari highlight
                 selected_room_types: [],
                 selected_rooms: []
             };
             
-            // Jika show_in_all_services true, skip room type selection
+            // Cari page mana highlight ini berada
+            const allHighlights = this.getAllHighlightsForService(this.activeTab);
+            const highlightIndex = allHighlights.findIndex(h => h.id === highlight.id);
+
+            if (highlightIndex !== -1) {
+                // Calculate which page this highlight is on
+                const page = Math.floor(highlightIndex / this.pagination.itemsPerPage) + 1;
+
+                // Jika highlight tidak di page saat ini, arahkan user
+                if (page !== this.pagination.currentPage) {
+                    this.pagination.currentPage = page;
+                    this.showToastMessage(`Navigated to page ${page} where this highlight is located`, 'info');
+                }
+            }
+
+            // ✅ FIX: Tentukan selected_room_types berdasarkan konteks
             if (!highlight.show_in_all_services) {
-                // Filter room types yang relevan dengan current context
+                // Mode 1: Jika sedang di tab specific, gunakan activeTab
                 if (this.activeTab) {
-                    // Mode: Edit dari tab specific, hanya tampilkan room type yang aktif
                     this.highlightForm.selected_room_types = [this.activeTab];
-                } else {
-                    // Mode: Edit dari global, tampilkan semua room types yang dipilih
+                }
+                // Mode 2: Jika highlight punya room types, tampilkan semuanya
+                else if (highlight.room_types && highlight.room_types.length > 0) {
                     this.highlightForm.selected_room_types = highlight.room_types.map(rt => rt.id);
                 }
                 
@@ -611,22 +831,46 @@ function serviceHighlights() {
                 if (highlight.rooms && highlight.rooms.length > 0) {
                     this.highlightForm.selected_rooms = highlight.rooms
                         .filter(room => {
-                            // Hanya include rooms yang belong ke selected room types
-                            return this.highlightForm.selected_room_types.includes(room.room_type_id);
+                            // Room bisa null, jadi handle dengan baik
+                            const roomTypeId = room.room_type_id;
+                            return roomTypeId && this.highlightForm.selected_room_types.includes(roomTypeId);
                         })
                         .map(room => room.id);
                 }
             }
             
+            console.log('Form data after edit:', this.highlightForm);
+            console.log('Selected categories:', this.highlightForm.selected_categories);
+            console.log('Selected room types:', this.highlightForm.selected_room_types);
+
             this.showModal = true;
         },
 
         // Save highlight (Create/Update)
         async saveHighlight() {
+            // Validasi: jika tidak show all, minimal pilih salah satu
+            if (!this.highlightForm.show_in_all_services) {
+                const hasCategories = this.highlightForm.selected_categories.length > 0;
+                const hasRoomTypes = this.highlightForm.selected_room_types.length > 0;
+
+                if (!hasCategories && !hasRoomTypes) {
+                    this.showToastMessage('Please select at least one service category or specific service', 'error');
+                    return;
+                }
+            }
+
             if (!this.highlightForm.name?.trim()) {
                 this.showToastMessage('Please enter highlight name', 'error');
                 return;
             }
+
+            // Convert semua IDs ke integer sebelum kirim
+            const formData = {
+                ...this.highlightForm,
+                selected_categories: this.highlightForm.selected_categories.map(id => parseInt(id)),
+                selected_room_types: this.highlightForm.selected_room_types.map(id => parseInt(id)),
+                selected_rooms: this.highlightForm.selected_rooms.map(id => parseInt(id))
+            };
 
             this.loading = true;
             try {
@@ -802,6 +1046,11 @@ function serviceHighlights() {
             
             const parts = [];
             
+            if (highlight.service_categories && highlight.service_categories.length > 0) {
+                const categoryNames = highlight.service_categories.map(sc => sc.name).join(', ');
+                parts.push(`Categories: ${categoryNames}`);
+            }
+
             // Filter room types yang relevan dengan current tab
             if (highlight.room_types && highlight.room_types.length > 0) {
                 const relevantRoomTypes = highlight.room_types.filter(rt => rt.id === currentRoomTypeId);
@@ -834,6 +1083,83 @@ function serviceHighlights() {
             }
             
             return parts.join(' | ');
+        },
+
+        // Helper untuk get icon kategori
+        getCategoryIcon(categoryName) {
+            if (!categoryName) return '📁';
+            if (categoryName.includes('Physical')) return '🏢';
+            if (categoryName.includes('Virtual')) return '💻';
+            return '📁';
+        },
+
+        // Get category name by ID
+        getCategoryName(categoryId) {
+            const category = this.serviceCategories.find(c => c.id === parseInt(categoryId));
+            return category ? category.name : '';
+        },
+
+        // Get rooms by category (untuk modal rooms selection)
+        getRoomsByCategory(categoryId) {
+            const category = this.serviceCategories.find(c => c.id === parseInt(categoryId));
+            if (!category || !category.room_types) return [];
+
+            const roomTypeIds = category.room_types.map(rt => rt.id);
+
+            return this.rooms.filter(room =>
+                room.room_type_id && roomTypeIds.includes(room.room_type_id)
+            );
+        },
+
+        // Helper untuk generate page numbers dengan ellipsis
+        getPageNumbers(roomTypeId) {
+            const totalItems = this.getAllHighlightsForService(roomTypeId).length;
+            const totalPages = Math.ceil(totalItems / this.pagination.itemsPerPage);
+            const currentPage = this.pagination.currentPage;
+
+            // Jika pages sedikit, tampilkan semua
+            if (totalPages <= 7) {
+                return Array.from({ length: totalPages }, (_, i) => i + 1);
+            }
+
+            // Complex pagination dengan ellipsis
+            const pages = [];
+
+            // Always show first page
+            pages.push(1);
+
+            // Calculate window around current page
+            let start = Math.max(2, currentPage - 1);
+            let end = Math.min(totalPages - 1, currentPage + 1);
+
+            // Adjust window if near edges
+            if (currentPage <= 3) {
+                end = Math.min(4, totalPages - 1);
+            } else if (currentPage >= totalPages - 2) {
+                start = Math.max(totalPages - 3, 2);
+            }
+
+            // Add ellipsis after first page if needed
+            if (start > 2) {
+                pages.push('...');
+            }
+
+            // Add middle pages
+            for (let i = start; i <= end; i++) {
+                pages.push(i);
+            }
+
+            // Add ellipsis before last page if needed
+            if (end < totalPages - 1) {
+                pages.push('...');
+            }
+
+            // Always show last page if not already included
+            if (totalPages > 1 && !pages.includes(totalPages)) {
+                pages.push(totalPages);
+            }
+
+            return pages;
         },
 
         scrollToActiveTab() {
