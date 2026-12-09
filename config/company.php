@@ -17,7 +17,7 @@ return [
     // =============================================
     // PEJABAT PENANDATANGAN
     // =============================================
-    'director'      => 'Georgius Mario Miracel',
+    'director'      => 'HARRIS',
     'representative_title' => 'Direktur',
     'representative_city'  => 'Surabaya',
 

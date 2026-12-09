@@ -36,3 +36,19 @@ yarn-error.log
 /test_scope.php
 /test_wa.php
 /update_font.php
+/inspect_service_photos.php
+/search_photo_columns.php
+/tmp/
+/*.pdf
+/.agent/
+
+# Build archives, runtime font cache, scratch & container files
+/public/build.zip
+/storage/fonts/*
+!/storage/fonts/.gitignore
+/scratch/
+/docker/
+Dockerfile
+docker-compose.yml
+docker-compose.yaml
+.dockerignore

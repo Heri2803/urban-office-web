@@ -8,6 +8,8 @@ use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvi
 use Illuminate\Support\Facades\Event;
 use App\Events\TransactionSettled;
 use App\Listeners\CreateContractOnSettlement;
+use App\Listeners\ActivateAddendumOnSettlement;
+use App\Listeners\DeductCafeStockOnSettlement;
 
 class EventServiceProvider extends ServiceProvider
 {
@@ -23,6 +25,8 @@ class EventServiceProvider extends ServiceProvider
 
         TransactionSettled::class => [
             CreateContractOnSettlement::class,
+            ActivateAddendumOnSettlement::class,
+            DeductCafeStockOnSettlement::class,
         ],
     ];
 

@@ -21,6 +21,10 @@ return [
         'scheme' => 'https',
     ],
 
+    'sendgrid' => [
+        'api_key' => env('SENDGRID_API_KEY'),
+    ],
+
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],
@@ -51,6 +55,15 @@ return [
         'server_key'    => env('MIDTRANS_SERVER_KEY'),
         'client_key'    => env('MIDTRANS_CLIENT_KEY'),
         'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+    ],
+
+    'website' => [
+        'url' => env('WEBSITE_URL', 'https://urbanoffice.co.id'),
+    ],
+
+    'mobile_api' => [
+        'url'                  => rtrim((string) env('MOBILE_API_URL', 'https://api.booking.urbanoffice.co.id'), '/'),
+        'internal_push_secret' => env('INTERNAL_PUSH_SECRET'),
     ],
 
 ];
