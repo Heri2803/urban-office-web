@@ -1,15 +1,13 @@
 # Urban Office — Web App
 
-Aplikasi booking & manajemen coworking space / virtual office Urban Office. Dipakai oleh 4 tipe user: **Customer** (booking & pembayaran), **Admin/Finance** (kelola booking, promo, invoice, kontrak), **Superadmin** (approval pricing lintas cabang), dan **Mitra** (partner/vendor, akses terbatas ke data mereka sendiri).
+Aplikasi booking & manajemen coworking space, virtual office, private office, cafe, legalitas/notaris, dan program affiliate Urban Office. Dipakai oleh 5 tipe user: **Customer** (booking, pembayaran, kontrak/addendum, cafe, notaris, affiliate), **Admin Cabang & Finance** (kelola booking, kamar, harga layanan, invoice, kontrak, surat, cafe, payout), **Superadmin** (manajemen cabang, user, mitra, notaris, pricing approval, laporan lintas cabang), **Mitra** (partner/vendor properti), dan **Notaris** (panel pengerjaan layanan legalitas).
 
 ## Tech Stack
 
-- **Backend:** Laravel 10 (PHP), MySQL
+- **Backend:** Laravel 10 (PHP), MySQL, DomPDF (kontrak, addendum, invoice, struk 76mm)
 - **Frontend:** Blade + Alpine.js + Tailwind CSS, build via Vite
-- **Payment Gateway:** Midtrans (utama), Xendit
-- **Integrasi lain:** Google OAuth (login)
-
-> Ada file `app/Services/BalesOtomatisService.php` dan `Booking/MidtransWebHookController.php` di codebase (integrasi WhatsApp), tapi **tidak terdaftar di route manapun** — dead code, bukan bagian dari flow yang live. Webhook Midtrans yang benar-benar aktif adalah `TransactionController::notificationHandler` (lihat flow #1 di bawah).
+- **Payment Gateway:** Midtrans (utama — Snap & webhook/pull-sync), Xendit
+- **Integrasi lain:** Google OAuth (login), BalesOtomatis (notifikasi WhatsApp), Web Push & Mobile Push API hook (`user_device_tokens`)
 
 ## User Roles & Panel
 
@@ -17,92 +15,86 @@ Role disimpan di kolom `users.role`. Middleware yang menjaga tiap panel:
 
 | Role | Middleware | Route group | Keterangan |
 |---|---|---|---|
-| `customer` (default) | `auth` | `routes/web.php` | Booking, pembayaran, klaim voucher, lihat invoice/kontrak sendiri |
-| `admin`, `finance` | `EnsureAdmin` | `routes/admin.php` | Kelola booking, room, promo, invoice, kontrak, laporan |
-| `superadmin` | `EnsureSuperadmin` | `routes/superadmin.php` | Approval pricing override lintas cabang |
-| `mitra` (harus `mitra.status = approved`) | `CheckMitraAccess` | `routes/mitrapanel.php` | Dashboard mitra/partner — riwayat promo, faktur pajak, settings |
+| `customer` (default) | `auth` (guest-first di home & cafe) | `routes/web.php` | Booking, pembayaran, klaim voucher, invoice, kontrak/addendum, cafe, legalitas, affiliate |
+| `admin`, `finance` | `EnsureAdmin` (+ `EnsureFinance` untuk fitur khusus finance) | `routes/admin.php`, `routes/private_office.php` | Kelola booking, room, promo, invoice manual & bundling, setup harga layanan, kontrak/addendum, surat & domisili, cafe POS/inventory, payout |
+| `superadmin` | `EnsureSuperadmin` | `routes/superadmin.php` | Manajemen cabang, user, kamar, mitra, notaris, approval pricing override, foto layanan, laporan global |
+| `mitra` (harus `mitra.status = approved`) | `CheckMitraAccess` | `routes/mitrapanel.php` | Dashboard mitra — riwayat promo, faktur pajak, payout, dokumen legal, settings |
+| `notaris` | `CheckNotarisAccess` | `routes/notarispanel.php` | Dashboard notaris — daftar order legalitas, dokumen, payout, settings |
 
-Session expired → redirect ke halaman `beforelogin` (bukan langsung form login), diatur di [`app/Http/Middleware/Authenticate.php`](app/Http/Middleware/Authenticate.php).
+Session expired → redirect ke halaman `beforelogin`, diatur di [`app/Http/Middleware/Authenticate.php`](app/Http/Middleware/Authenticate.php).
+
+### Hak Akses Multi-Cabang & Bypass Rule
+Aplikasi menerapkan isolasi data multi-cabang berbasis lokasi (`location_id`):
+- **Admin Cabang:** Hanya dapat melihat, mengelola, dan mengakses data cabangnya sendiri (`auth()->user()->location_id`). Seluruh aksi satuan ID dilindungi dari IDOR via trait `ScopesByLocation` (`authorizeLocationId()`).
+- **Superadmin & Finance:** Secara otomatis melewati (*bypass*) filter lokasi untuk monitoring keuangan, persetujuan settlement, setup harga layanan, deposit, dan administrasi global.
+- Dokumentasi lengkap: [`docs/MULTI_BRANCH_ACCESS_CONTROL.md`](docs/MULTI_BRANCH_ACCESS_CONTROL.md).
 
 ## Struktur Folder & Modul
 
-Controller/Model/View dikelompokkan per domain berikut. Kalau mau ubah satu fitur, ini titik masuknya:
+Controller/Model/View dikelompokkan per domain berikut:
 
 | Modul | Model | Controller | Service pendukung | View utama |
 |---|---|---|---|---|
-| **Booking & Transaksi (core)** | `Transaction`, `Room`, `RoomType`, `ServicePrice`, `LunchOption` | `Booking/BookingApiController`, `Booking/TransactionController`, `Booking/PaymentController`, `Booking/MidtransWebHookController`, `XenditController`, `backend/Admin/BookingController`, `RoomAssignController`, `RoomStatusController` | `RoomStatusService` | `dashboard/bookingform.blade.php`, `admin/booking-all.blade.php`, `admin/room-*.blade.php` |
-| **Promo & Voucher** | `Promo`, `PromoUsage`, `PromoType`, `PromoCategory`, `PromoMetric` | `Promo/CustomerPromoController`, `backend/Admin/BannerController`, `backend/Admin/PromoUsageController` | `PromoService` (validasi & pencatatan pemakaian promo) | `admin/banners-promo.blade.php`, `admin/promo-usage.blade.php`, `dashboard/deals.blade.php`, `dashboard/my-vouchers.blade.php` |
-| **Invoice** | `Invoice` | `Booking/InvoiceController`, `backend/Admin/InvoiceController` | `InvoicePdfService` | `dashboard/invoice.blade.php`, `admin/management-invoice.blade.php`, `invoices/pdf.blade.php` |
-| **Kontrak & Addendum** | `Contract`, `Addendum` | `Booking/ContractController`, `backend/Admin/ContractController`, `backend/Admin/PublicContractController` | `Listeners/CreateContractOnSettlement` (auto-generate saat settlement) | `admin/management-contract.blade.php`, `admin/management-addendum.blade.php`, `dashboard/contract*.blade.php` |
-| **Surat Masuk/Keluar** | `Surat` | `Booking/SuratController`, `backend/Admin/SuratController` | — | `admin/surats/`, `customer/surats/` |
-| **Bonus/Reward** | `UserBonus`, `BonusRule`, `BonusClaim` | `Booking/BonusController`, `backend/Admin/BonusClaimController`, `BonusManagementController` | `BonusClaimService` | `dashboard/reward.blade.php` |
-| **Virtual Office** | — | `backend/Admin/VirtualOfficeController` | `Exports/VirtualOfficeImportTemplate`, `app/Imports/` | `admin/virtual-office-*.blade.php` |
-| **Notifikasi Browser** | — | `Notification/*` | `BrowserNotificationService` | `components/notification-manager.blade.php`, `public/service-worker.js` |
-| **Mitra Panel** | `Mitra` | `Mitra/MitraController`, `backend/MitraPanel/*` | — | `layouts/mitrapanel/` |
-| **Superadmin** | — | `backend/Superadmin/*` (Pricing Approval/Override) | — | `layouts/superadmin/` |
-| **Auth & Session** | `User` | `AuthController`, `Auth/GoogleController`, `Auth/ForgotPasswordController` | — | `layouts/auth/` |
+| **Booking & Transaksi (core)** | `Transaction`, `Room`, `RoomType`, `ServicePrice`, `ServicePriceHistory`, `LunchOption` | `Booking/BookingApiController`, `Booking/TransactionController`, `Booking/BookingHistoryController`, `Booking/PaymentController`, `XenditController`, `Backend/Admin/BookingController`, `RoomAssignController`, `RoomStatusController` | `RoomStatusService`, `ServicePhotoOptimizer` | `dashboard/bookingform.blade.php`, `admin/booking-all.blade.php`, `admin/room-*.blade.php` |
+| **Promo & Voucher** | `Promo`, `PromoUsage`, `PromoType`, `PromoCategory`, `PromoMetric` | `Promo/CustomerPromoController`, `Backend/Admin/BannerController`, `Backend/Admin/PromoUsageController` | `PromoService` | `admin/banners-promo.blade.php`, `admin/promo-usage.blade.php`, `dashboard/deals.blade.php`, `dashboard/my-vouchers.blade.php` |
+| **Invoice, Harga & Finance** | `Invoice`, `ServicePrice`, `ServicePriceHistory` | `Booking/InvoiceController`, `Backend/Admin/InvoiceController`, `Backend/Admin/FinanceServicePriceController`, `Backend/Admin/FinancialMonitoringController` | `InvoicePdfService`, `VirtualOfficePricingService`, `BalesOtomatisService` | `dashboard/invoice.blade.php`, `admin/management-invoice.blade.php`, `admin/finance-service-prices.blade.php`, `invoices/pdf.blade.php` |
+| **Kontrak, Addendum & Private Office** | `Contract`, `Addendum` | `Booking/ContractController`, `Backend/Admin/ContractController`, `Backend/Admin/PublicContractController`, `PrivateOfficeLeaseController` | `PrivateOffice/LeaseService`, `PrivateOffice/LeasePeriodService`, `PrivateOffice/DocumentService`, `PrivateOffice/PaymentGateway`, `ManualContractPreviewService`, `ContractPdfParserService` | `admin/management-contract.blade.php`, `admin/management-addendum.blade.php`, `dashboard/contract*.blade.php`, `private-office/` |
+| **Surat Masuk/Keluar & Domisili** | `Surat`, `SuratDomisili` | `Booking/SuratController`, `Backend/Admin/SuratController`, `Backend/Admin/SuratDomisiliController` | `BrowserNotificationService` (web + mobile push hook) | `admin/surats/`, `customer/surats/` |
+| **Notaris & Legalitas** | `NotarisProfile`, `NotarisService`, `NotarisServiceRequest`, `NotarisServiceDocument`, `NotarisPayout` | `Booking/NotarisCustomerController`, `Backend/NotarisPanel/*`, `Backend/Admin/FinanceNotarisController`, `Backend/Superadmin/NotarisController` | `NotarisService`, `Repositories/Eloquent/NotarisRepository` | `customer/notaris/`, `notarispanel/`, `admin/notaris/`, `superadmin/notaris/` |
+| **Cafe POS, Inventory & Voucher** | `CafeIngredient`, `CafeIngredientStock`, `CafeMenuRecipe`, `CafeStockMovement`, `CafeVoucherRule`, `CafeVoucherClaim`, `UserCafeVoucher` | `Booking/CafeOrderController`, `Booking/CafeVoucherController`, `Backend/Admin/AdminCafeMenuController`, `Backend/Admin/AdminCafeVoucherController` | `CafeInventoryService`, `CafeVoucherService`, `Listeners/DeductCafeStockOnSettlement` | `customer/cafe/`, `admin/cafe/` |
+| **Affiliate & Referral** | `AffiliateProfile`, `AffiliateCommission`, `AffiliateCommissionRule`, `ReferralCode` | `Booking/AffiliateCustomerController`, `Booking/AffiliateReferralController`, `Backend/Admin/BranchAffiliateController`, `Backend/Admin/FinanceAffiliateController` | `AffiliateCommissionCalculator` | `customer/affiliate/`, `admin/affiliate/` |
+| **Bonus/Reward** | `UserBonus`, `BonusRule`, `BonusClaim` | `Booking/BonusController`, `Backend/Admin/BonusClaimController`, `BonusManagementController` | `BonusClaimService` | `dashboard/reward.blade.php` |
+| **Virtual Office** | — | `Backend/Admin/VirtualOfficeController` | `VirtualOfficePricingService`, `Exports/VirtualOfficeImportTemplate`, `Imports/VirtualOfficeImport` | `admin/virtual-office-*.blade.php` |
+| **Notifikasi Browser & Mobile** | — | `Notification/*` | `BrowserNotificationService` | `components/notification-manager.blade.php`, `public/service-worker.js` |
+| **Mitra Panel** | `Mitra`, `MitraPayout`, `MitraDocument` | `Mitra/MitraController`, `Backend/MitraPanel/*` | — | `layouts/mitrapanel/` |
+| **Superadmin Panel** | — | `Backend/Superadmin/*` (Branch, Room, User, Booking, Mitra, Notaris, Pricing Approval/Override, Service Photos, Reports) | `Exports/BookingReportExport`, `OccupancyReportExport`, `RevenueReportExport` | `layouts/superadmin/` |
+| **Auth, Session & Maintenance** | `User` | `AuthController`, `Auth/GoogleController`, `Auth/ForgotPasswordController` | `FeatureMaintenanceService`, `Hashing/CompatibleBcryptHasher` | `layouts/auth/` |
 
 ## Alur Kerja Utama
 
-### 1. Booking → Pembayaran → Invoice → Kontrak
-1. Customer isi form booking (`bookingform.blade.php`) → `BookingApiController` ambil data room/harga.
-2. Submit → `TransactionController::store`/`storeV2` bikin record `Transaction`. Kalau ada `promo_code`, divalidasi via `PromoService::validate()` (cek klaim, tanggal, kuota, lokasi, min. transaksi).
-3. **Saat `Transaction` dibuat**, `TransactionObserver::created()` langsung auto-generate `Invoice` (pakai `firstOrCreate`, idempotent).
-4. Pembayaran lewat Midtrans Snap (`PaymentController`) atau Xendit (`XenditController`).
-5. Callback/webhook settlement masuk ke `TransactionController::notificationHandler` / `MidtransWebHookController`:
-   - `PromoService::recordUsage()` mencatat pemakaian promo ke `promo_usages` + increment `promos.usage_count` (dalam satu DB transaction, row-locked).
-   - Event `TransactionSettled` di-fire → listener `CreateContractOnSettlement` auto-generate `Contract`.
-6. Customer bisa lihat invoice & kontraknya dari dashboard; Admin memantau semuanya dari panel admin.
+### 1. Booking → Pembayaran → Invoice → Kontrak / Addendum
+1. Customer (atau guest yang melanjutkan checkout setelah login) mengisi form booking (`bookingform.blade.php`) → `BookingApiController` mengambil data ruangan & tarif multi-cabang.
+2. Submit → `TransactionController::store`/`storeV2` membuat record `Transaction`. Jika ada `promo_code`, divalidasi via `PromoService::validate()`.
+3. Saat `Transaction` dibuat, `TransactionObserver::created()` otomatis membuat 1 `Invoice` kanonikal (`firstOrCreate`, idempotent).
+4. Pembayaran melalui Midtrans Snap (`PaymentController`), Xendit (`XenditController`), atau jalur Invoice Manual Admin + approval Finance (termasuk dukungan add-on bundling legalitas & pratinjau kontrak sebelum settlement).
+5. Settlement (via webhook maupun fail-safe pull-sync) memicu event `TransactionSettled`:
+   - `PromoService::recordUsage()` mencatat pemakaian promo secara atomik (`lockForUpdate()`).
+   - `CreateContractOnSettlement` menerbitkan `Contract` baru (untuk transaksi initial).
+   - `ActivateAddendumOnSettlement` mengaktifkan `Addendum` perpanjangan tanpa membuat `Contract` ganda.
+   - `DeductCafeStockOnSettlement` memotong stok bahan baku cafe berdasarkan resep menu.
+6. Customer dapat menandatangani kontrak/addendum secara digital, mengunduh dokumen final setelah TTD + E-Materai lengkap, serta memantau termin pembayaran Private Office.
 
-### 2. Promo & Voucher (Banner / Discount / Voucher)
-1. Admin bikin promo di halaman **Generate Promo** (`banners-promo.blade.php` → `BannerController`). Tiga tipe: **Banner** (murni display, tidak perlu klaim), **Discount** (publik, tampil di `/deals`), **Voucher** (targeted ke user tertentu, cuma tampil di `/my-vouchers`).
-2. Customer klaim Discount/Voucher → dicatat di pivot table `promo_user` (`is_claimed`, `claimed_at`) — ini baru masuk wallet, **belum** terhitung "usage".
-3. Customer pakai kode promo saat checkout & transaksinya settlement → baru masuk `promo_usages` (lihat flow #1 langkah 5).
-4. Admin pantau keduanya (klaim wallet + pemakaian settlement) sekaligus di halaman **Promo Usage Report** (`PromoUsageController` — query UNION dari `promo_user` dan `promo_usages`).
+### 2. Promo & Voucher (Banner / Discount / Voucher / Cafe Voucher)
+1. Admin membuat promo di halaman **Generate Promo** (`BannerController`): **Banner** (display), **Discount** (publik di `/deals`), **Voucher** (targeted di `/my-vouchers`).
+2. Klaim Discount/Voucher dicatat di `promo_user`; pemakaian tercatat di `promo_usages` setelah transaksi settlement.
+3. Voucher minuman Cafe dikelola melalui `AdminCafeVoucherController` & `CafeVoucherService` untuk klaim dan penukaran pada alur pesanan cafe.
 
-### 3. Login & Role Routing
-- Login manual (`AuthController`) atau Google OAuth (`Auth/GoogleController`).
-- Guard session (`config/auth.php`, guard `web`).
-- Setelah login, redirect berdasarkan `users.role` ke panel masing-masing (lihat tabel Role di atas).
+### 3. Login, Email Verification & Role Routing
+- Mendukung login manual dengan verifikasi email (`AuthController`) atau Google OAuth (`Auth/GoogleController`), dengan kompatibilitas hash bcrypt (`CompatibleBcryptHasher`).
+- Setelah login, user diarahkan berdasarkan `users.role` ke panel masing-masing.
+- Fitur dapat dikunci sementara secara modular via `config/maintenance.php` dan middleware `CheckFeatureMaintenance`.
 
 ## Validasi Penting (Business Rules)
 
-Aturan-aturan ini gampang salah kalau disentuh tanpa tahu detailnya — beberapa pernah jadi bug nyata di production.
-
-**Validasi promo** (`PromoService::validate()`, dipanggil sebelum transaksi dibuat):
-1. Promo harus `is_approved = true` dan status bukan `draft`/`inactive`/`ended`.
-2. Rentang tanggal dicek pakai `start_date->startOfDay()` s.d. `end_date->endOfDay()` — **bukan** perbandingan jam mentah. Promo yang `end_date`-nya "hari ini" tetap valid sampai jam 23:59:59 hari itu, bukan langsung dianggap expired.
-3. **Discount & Voucher wajib sudah diklaim dulu** (`promo_user.is_claimed = true` dan `is_used = false`) sebelum bisa dipakai di checkout. **Banner tidak butuh klaim sama sekali.**
-4. `usage_limit` (kuota global) dan `usage_per_user` (kuota per user, dihitung dari jumlah baris `promo_usages` milik user itu) dicek terpisah.
-5. Lokasi & `service_types` booking harus cocok dengan target promo (atau promo tidak dibatasi — `all` / `all-services`).
-6. Subtotal booking harus ≥ `min_transaction`.
-
-**Race condition saat mencatat pemakaian** — `PromoService::recordUsage()` (dipanggil saat transaksi settlement) membungkus insert `promo_usages` + increment `usage_count` dalam `DB::transaction()` dengan `Promo::lockForUpdate()`, dan **mengecek ulang** `usage_limit`/`usage_per_user` setelah lock diambil (bukan cuma andalkan hasil `validate()` di awal). Ini mencegah dua transaksi settlement bersamaan sama-sama lolos untuk kuota slot terakhir yang sama.
-
-**Validasi role** — jangan asumsikan 1 middleware = 1 role:
-- `EnsureAdmin` meloloskan role `admin` **atau** `finance` (bukan admin-only, sering disangka begitu).
-- `EnsureSuperadmin` ketat cuma role `superadmin`.
-- `CheckMitraAccess` butuh **dua syarat sekaligus**: role `mitra` **dan** `mitra.status === 'approved'` — mitra yang belum di-approve tetap ditolak walau rolenya sudah benar.
+- **Validasi Promo (`PromoService::validate()` & `recordUsage()`):** Rentang tanggal menggunakan `startOfDay()` s.d. `endOfDay()`, Discount/Voucher wajib diklaim terlebih dahulu, dan pencatatan usage dibungkus `DB::transaction()` + `Promo::lockForUpdate()` untuk mencegah race condition kuota.
+- **Siklus Kontrak & Addendum:** Nomor urut kontrak resmi tidak pernah dialokasikan saat status masih `pending`. Transaksi renewal wajib diwakili oleh `Addendum` agar tidak menciptakan duplikasi `Contract`.
+- **Validasi Role:**
+  - `EnsureAdmin` mengizinkan `admin` atau `finance`.
+  - `EnsureFinance` membatasi fitur khusus finance (seperti Setup Harga Layanan & approval settlement manual).
+  - `EnsureSuperadmin` ketat untuk `superadmin`.
+  - `CheckMitraAccess` mewajibkan `role === 'mitra'` **dan** `mitra.status === 'approved'`.
+  - `CheckNotarisAccess` menjaga akses panel notaris.
 
 ## Environment Variables Penting
 
-Selain variabel standar Laravel (`DB_*`, `MAIL_*`, `APP_*`), aplikasi ini butuh (cek `config/services.php`):
-
-```
-MIDTRANS_SERVER_KEY=
-MIDTRANS_CLIENT_KEY=
-MIDTRANS_IS_PRODUCTION=
-
-XENDIT_SECRET_KEY=
-XENDIT_PUBLIC_KEY=
-XENDIT_MODE=
-
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=
-```
-
-> `.env.example` di repo ini masih template default Laravel dan belum mencantumkan variabel di atas — perlu diisi manual berdasarkan kredensial masing-masing environment (dev/staging/production).
+Seluruh variabel konfigurasi yang dibutuhkan sudah tercantum di [`.env.example`](.env.example), meliputi:
+- Standar Laravel (`APP_*`, `DB_*`, `MAIL_*`, `QUEUE_*`, `SESSION_*`, `REDIS_*`)
+- Koneksi website pendamping (`DB_WEBSITE_DATABASE`, `WEBSITE_URL`)
+- Payment Gateway (`MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION`, `XENDIT_SECRET_KEY`, `XENDIT_PUBLIC_KEY`, `XENDIT_MODE`)
+- Google OAuth (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`)
+- Notifikasi WhatsApp & Mobile Push (`BALESOTOMATIS_API_KEY`, `BALESOTOMATIS_NUMBER_ID`, `MOBILE_API_URL`, `INTERNAL_PUSH_SECRET`)
+- Feature Flags & Maintenance (`PRIVATE_OFFICE_CONTRACTS_ENABLED`, `PRIVATE_OFFICE_NOTIFICATIONS_ENABLED`, `MAINTENANCE_BYPASS_*`, `MAINTENANCE_CONTACT_WA`)
+- Default Password Seeder/Import (`FINANCE_USER_DEFAULT_PASSWORD`, `SUPERADMIN_DEFAULT_PASSWORD`, `VO_IMPORT_DEFAULT_PASSWORD`)
 
 ## Setup Lokal
 
@@ -111,13 +103,10 @@ composer install
 npm install && npm run build
 cp .env.example .env
 php artisan key:generate
-# isi .env: DB_* dan variabel di atas
+# Lengkapi nilai DB_* dan kredensial layanan di .env
 php artisan migrate
-php artisan db:seed --class=FinanceUserSeeder   # akun awal untuk role finance
+php artisan db:seed --class=FinanceUserSeeder
+php artisan db:seed --class=SuperadminUserSeeder
 ```
 
-## Catatan Deployment
-
-- Deploy ke production **bukan** lewat `git pull` di server — masih manual copy/FTP file. Jadi setelah `git push`, file yang berubah tetap perlu di-copy manual ke server (lihat riwayat masalah document root & Cloudflare cache yang pernah terjadi karena hal ini).
-- Jangan jalankan `php artisan db:seed --class=PromoMetricsSeeder` di production — seeder ini generate data dummy untuk testing lokal dan pernah menyebabkan data `promo_usages` asli ter-hapus.
-- `public/build.zip` adalah hasil `npm run build` yang di-zip untuk upload manual — pastikan selalu re-generate sebelum deploy kalau ada perubahan asset frontend.
+> Jangan jalankan `php artisan db:seed --class=PromoMetricsSeeder` di database production karena seeder ini membuat data dummy untuk kebutuhan pengujian lokal.
