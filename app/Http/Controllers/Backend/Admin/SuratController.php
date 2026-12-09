@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend\Admin;
 
+use App\Http\Controllers\Concerns\ScopesByLocation;
 use App\Http\Controllers\Controller;
 use App\Models\Surat;
 use App\Models\User;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Storage;
 
 class SuratController extends Controller
 {
+    use ScopesByLocation;
+
     protected $browserNotificationService;
 
     public function __construct(BrowserNotificationService $browserNotificationService)
@@ -32,6 +35,7 @@ class SuratController extends Controller
     public function index(Request $request)
     {
         $query = Surat::query()->with(['creator', 'recipients'])->withCount('recipients');
+        $this->applyLocationScope($query);
 
         // Search by nomor surat, perihal, or pengirim
         if ($request->filled('search')) {
@@ -150,7 +154,11 @@ class SuratController extends Controller
                 'kurir_pengiriman' => ($validated['status_pengambilan'] === 'sudah_diambil' && $validated['metode_pengambilan'] === 'delivery') ? $validated['kurir_pengiriman'] : null,
                 'resi_pengiriman' => ($validated['status_pengambilan'] === 'sudah_diambil' && $validated['metode_pengambilan'] === 'delivery') ? $validated['resi_pengiriman'] : null,
                 'created_by' => auth()->id(),
+                'location_id' => $this->currentLocationId() ?? auth()->user()->location_id,
             ]);
+
+            $mobilePushMasukRecipients = [];
+            $mobilePushPickupRecipients = [];
 
             // Attach recipients & send notifications (only if published)
             if ($validated['status'] === 'published' && !empty($validated['recipients'])) {
@@ -158,6 +166,11 @@ class SuratController extends Controller
                 $surat->recipients()->attach($validated['recipients'], [
                     'notified_at' => now(),
                 ]);
+
+                $mobilePushMasukRecipients = $validated['recipients'];
+                if ($validated['status_pengambilan'] === 'sudah_diambil') {
+                    $mobilePushPickupRecipients = $validated['recipients'];
+                }
 
                 // 🔔 TRIGGER BROWSER NOTIFICATION
                 try {
@@ -180,6 +193,22 @@ class SuratController extends Controller
             }
 
             DB::commit();
+
+            // 🔔 TRIGGER MOBILE PUSH NOTIFICATION (non-blocking, setelah DB::commit)
+            if (!empty($mobilePushMasukRecipients)) {
+                $this->browserNotificationService->sendMobilePushToMultipleUsers(
+                    $mobilePushMasukRecipients,
+                    $surat,
+                    'masuk'
+                );
+            }
+            if (!empty($mobilePushPickupRecipients)) {
+                $this->browserNotificationService->sendMobilePushToMultipleUsers(
+                    $mobilePushPickupRecipients,
+                    $surat,
+                    'pickup'
+                );
+            }
 
             $message = $validated['status'] === 'published' 
                 ? 'Surat berhasil dipublikasikan dan notifikasi telah dikirim!'
@@ -210,6 +239,7 @@ class SuratController extends Controller
      */
     public function show(Surat $surat)
     {
+        $this->authorizeLocationId($surat->location_id);
         $surat->load(['creator', 'recipients' => function ($query) {
             $query->withPivot('is_read', 'read_at', 'notified_at');
         }]);
@@ -234,6 +264,7 @@ class SuratController extends Controller
      */
     public function edit(Surat $surat)
     {
+        $this->authorizeLocationId($surat->location_id);
         // Get customers for recipient selection (prioritas lokasi sama, fallback ke semua)
         $customers = $this->getCustomersForAdmin();
 
@@ -248,6 +279,7 @@ class SuratController extends Controller
      */
     public function update(Request $request, Surat $surat)
     {
+        $this->authorizeLocationId($surat->location_id);
         $validated = $request->validate([
             'nomor_surat' => 'required|string|max:100|unique:surats,nomor_surat,' . $surat->id,
             'tanggal_surat' => 'required|date',
@@ -319,6 +351,9 @@ class SuratController extends Controller
                 'file_name' => $surat->file_name,
             ]);
 
+            $mobilePushMasukRecipients = [];
+            $mobilePushPickupRecipients = [];
+
             // Handle recipients
             if ($validated['status'] === 'published') {
                 $oldRecipients = $surat->recipients()->pluck('users.id')->toArray();
@@ -328,10 +363,12 @@ class SuratController extends Controller
                 $surat->recipients()->sync($newRecipients);
 
                 // Cari user yang baru ditambahkan
-                $newlyAdded = array_diff($newRecipients, $oldRecipients);
+                $newlyAdded = array_values(array_diff($newRecipients, $oldRecipients));
 
                 // 🔔 TRIGGER BROWSER NOTIFICATION hanya untuk user baru
                 if (!empty($newlyAdded)) {
+                    $mobilePushMasukRecipients = $newlyAdded;
+
                     // Update notified_at untuk user baru
                     $surat->recipients()->updateExistingPivot($newlyAdded, [
                         'notified_at' => now(),
@@ -349,16 +386,18 @@ class SuratController extends Controller
 
                 // Jika status_pengambilan diubah menjadi sudah_diambil, kirim push notification ke semua recipients!
                 if ($validated['status_pengambilan'] === 'sudah_diambil' && $oldStatusPengambilan !== 'sudah_diambil') {
-                    try {
-                        $recipientIds = $surat->recipients()->pluck('users.id')->toArray();
-                        if (!empty($recipientIds)) {
+                    $recipientIds = $surat->recipients()->pluck('users.id')->toArray();
+                    if (!empty($recipientIds)) {
+                        $mobilePushPickupRecipients = $recipientIds;
+
+                        try {
                             $this->browserNotificationService->sendPickupNotificationToMultipleUsers(
                                 $recipientIds,
                                 $surat
                             );
+                        } catch (\Exception $e) {
+                            \Log::error('Failed to send pickup notifications: ' . $e->getMessage());
                         }
-                    } catch (\Exception $e) {
-                        \Log::error('Failed to send pickup notifications: ' . $e->getMessage());
                     }
                 }
             } else {
@@ -367,6 +406,23 @@ class SuratController extends Controller
             }
 
             DB::commit();
+
+            // 📱 Trigger Mobile Push Notification (FCM via Mobile API Node.js) setelah commit DB
+            if (!empty($mobilePushMasukRecipients)) {
+                $this->browserNotificationService->sendMobilePushToMultipleUsers(
+                    $mobilePushMasukRecipients,
+                    $surat,
+                    'masuk'
+                );
+            }
+
+            if (!empty($mobilePushPickupRecipients)) {
+                $this->browserNotificationService->sendMobilePushToMultipleUsers(
+                    $mobilePushPickupRecipients,
+                    $surat,
+                    'pickup'
+                );
+            }
 
             $message = $validated['status'] === 'published'
                 ? 'Surat berhasil diupdate dan dipublikasikan!'
@@ -392,6 +448,7 @@ class SuratController extends Controller
      */
     public function destroy(Surat $surat)
     {
+        $this->authorizeLocationId($surat->location_id);
         try {
             $surat->delete(); // Soft delete
 
@@ -410,6 +467,7 @@ class SuratController extends Controller
      */
     public function download(Surat $surat)
     {
+        $this->authorizeLocationId($surat->location_id);
         if (!$surat->file_path || !Storage::disk('public')->exists($surat->file_path)) {
             abort(404, 'File tidak ditemukan.');
         }
@@ -422,6 +480,7 @@ class SuratController extends Controller
      */
     public function recipients(Surat $surat)
     {
+        $this->authorizeLocationId($surat->location_id);
         $recipients = $surat->recipients()
             ->withPivot('is_read', 'read_at', 'notified_at')
             ->get()
@@ -447,15 +506,23 @@ class SuratController extends Controller
      */
     public function resendNotification(Surat $surat, User $user)
     {
+        $this->authorizeLocationId($surat->location_id);
         try {
+            if ($surat->status !== 'published' || !$surat->recipients()->where('users.id', $user->id)->exists()) {
+                return back()->with('error', 'Penerima tidak terdaftar pada surat yang dipublikasikan.');
+            }
+
             // Update notified_at dan reset status baca agar user mendapat notifikasi lagi
             $surat->recipients()->updateExistingPivot($user->id, [
                 'notified_at' => now(),
                 'is_read' => false,
             ]);
 
-            // Kirim ulang notifikasi
+            // Kirim ulang notifikasi browser + database
             $this->browserNotificationService->sendToUser($user, $surat);
+
+            // 🔔 Kirim ulang push notification ke Mobile API Node.js (non-blocking)
+            $this->browserNotificationService->sendMobilePush($user->id, $surat, 'masuk');
 
             return back()->with('success', "Notifikasi berhasil dikirim ulang ke {$user->name}.");
         } catch (\Exception $e) {

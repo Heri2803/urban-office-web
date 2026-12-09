@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 class Contract extends Model
 {
@@ -24,23 +25,45 @@ class Contract extends Model
         'next_payment_date',
         'last_paid_date',
         'file_path',
+        'signature_path',
+        'signed_at',
+        'signed_by_name',
+        'signed_ip',
+        'ematerai_path',
+        'ematerai_serial_number',
+        'ematerai_uploaded_at',
+        'ematerai_uploaded_by',
         'public_token',
         'token_expires_at',
         'termination_reason',
         'terminated_at',
+        'parent_contract_id',
+        'is_renewal',
+        'renewal_order',
+        'parent_contract_number_ref',
+        'ematerai_pdf_path',
+        'ematerai_pdf_needs_refresh',
+        'linking_notes',
+        'duration_notes',
         'updated_by',
     ];
 
     protected $casts = [
-        'contract_date'      => 'date',
-        'start_date'         => 'date',
-        'end_date'           => 'date',
-        'next_payment_date'  => 'date',
-        'last_paid_date'     => 'date',
-        'terminated_at'      => 'datetime',
-        'created_at'         => 'datetime',
-        'updated_at'         => 'datetime',
-        'token_expires_at' => 'datetime',
+        'po_snapshot' => \App\Casts\EncryptedPrivateOfficeSnapshot::class,
+        'is_renewal'           => 'boolean',
+        'renewal_order'        => 'integer',
+        'contract_date'        => 'date',
+        'start_date'           => 'date',
+        'end_date'             => 'date',
+        'next_payment_date'    => 'date',
+        'last_paid_date'       => 'date',
+        'terminated_at'        => 'datetime',
+        'signed_at'            => 'datetime',
+        'ematerai_uploaded_at' => 'datetime',
+        'created_at'           => 'datetime',
+        'updated_at'           => 'datetime',
+        'token_expires_at'     => 'datetime',
+        'ematerai_pdf_needs_refresh' => 'boolean',
     ];
 
     // =========================================================
@@ -76,6 +99,11 @@ class Contract extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function emateraiUploader()
+    {
+        return $this->belongsTo(User::class, 'ematerai_uploaded_by');
+    }
+
     /**
      * Relasi ke addendums
      */
@@ -87,6 +115,27 @@ class Contract extends Model
     public function latestAddendum()
     {
         return $this->hasOne(Addendum::class, 'contract_id')->latestOfMany('addendum_order');
+    }
+
+    public function notarisServiceRequest()
+    {
+        return $this->hasOne(NotarisServiceRequest::class, 'contract_id');
+    }
+
+    /**
+     * Relasi ke kontrak induk (jika ini adalah kontrak perpanjangan)
+     */
+    public function parentContract()
+    {
+        return $this->belongsTo(Contract::class, 'parent_contract_id');
+    }
+
+    /**
+     * Relasi ke kontrak-kontrak perpanjangan dari kontrak ini
+     */
+    public function renewals()
+    {
+        return $this->hasMany(Contract::class, 'parent_contract_id')->orderBy('renewal_order', 'asc');
     }
 
     // =========================================================
@@ -278,6 +327,41 @@ class Contract extends Model
         return !is_null($this->public_token);
     }
 
+    /**
+     * Apakah kontrak sudah ditandatangani customer (Pihak Kedua).
+     * "Belum ditandatangani" = signed_at IS NULL (bukan nilai status).
+     */
+    public function isSigned(): bool
+    {
+        if (!is_null($this->signed_at)) {
+            return true;
+        }
+
+        if ($this->type === 'Private Office' && $this->id) {
+            return \Illuminate\Support\Facades\DB::table('po_document_versions')
+                ->where('contract_id', $this->id)
+                ->whereNotNull('signed_at')
+                ->exists();
+        }
+
+        return false;
+    }
+
+    public function getIsSignedAttribute(): bool
+    {
+        return $this->isSigned();
+    }
+
+    public function scopeSigned($query)
+    {
+        return $query->whereNotNull('signed_at');
+    }
+
+    public function scopeUnsigned($query)
+    {
+        return $query->whereNull('signed_at');
+    }
+
     public function isTokenValid(): bool
     {
         if (!$this->public_token) return false;
@@ -289,5 +373,75 @@ class Contract extends Model
     {
         if (!$this->public_token) return null;
         return route('contract.public.verify', ['token' => $this->public_token]);
+    }
+
+    /**
+     * Cek apakah kontrak merupakan perpanjangan
+     */
+    public function isRenewal(): bool
+    {
+        return (bool) $this->is_renewal;
+    }
+
+    /**
+     * Cek apakah kontrak perpanjangan kehilangan tautan kontrak induk (perlu highlight)
+     */
+    public function isMissingParent(): bool
+    {
+        return (bool) ($this->is_renewal && is_null($this->parent_contract_id) && empty($this->parent_contract_number_ref));
+    }
+
+    public function getIsMissingParentAttribute(): bool
+    {
+        return $this->isMissingParent();
+    }
+
+    /**
+     * Apakah kontrak sudah memiliki file PDF utuh bermaterai dari sistem eksternal.
+     */
+    public function hasEmateraiPdf(): bool
+    {
+        return !empty($this->ematerai_pdf_path)
+            && !$this->ematerai_pdf_needs_refresh
+            && Storage::disk('public')->exists($this->ematerai_pdf_path);
+    }
+
+    public function isFinalDocumentReady(): bool
+    {
+        return $this->isSigned() && $this->hasEmaterai();
+    }
+
+    public function getIsFinalDocumentReadyAttribute(): bool
+    {
+        return $this->isFinalDocumentReady();
+    }
+
+    public function getEmateraiPdfUrlAttribute(): ?string
+    {
+        if (!$this->ematerai_pdf_path) return null;
+        return asset('storage/' . $this->ematerai_pdf_path);
+    }
+
+    /**
+     * Apakah kontrak sudah ditempel E-Materai (baik via gambar cap atau PDF eksternal).
+     */
+    public function hasEmaterai(): bool
+    {
+        return (!empty($this->ematerai_path) && Storage::disk('public')->exists($this->ematerai_path))
+            || $this->hasEmateraiPdf();
+    }
+
+    public function getHasEmateraiAttribute(): bool
+    {
+        return $this->hasEmaterai();
+    }
+
+    /**
+     * URL publik untuk gambar e-materai
+     */
+    public function getEmateraiUrlAttribute(): ?string
+    {
+        if (!$this->ematerai_path) return null;
+        return asset('storage/' . $this->ematerai_path);
     }
 }

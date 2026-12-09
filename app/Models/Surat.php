@@ -26,6 +26,7 @@ class Surat extends Model
         'kurir_pengiriman',
         'resi_pengiriman',
         'created_by',
+        'location_id',
     ];
 
     protected $casts = [
@@ -41,6 +42,11 @@ class Surat extends Model
     /**
      * Admin yang membuat surat
      */
+    public function location()
+    {
+        return $this->belongsTo(Location::class);
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

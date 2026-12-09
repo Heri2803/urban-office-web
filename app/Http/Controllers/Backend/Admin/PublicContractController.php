@@ -26,6 +26,10 @@ class PublicContractController extends Controller
 
         $transaction = $contract->transaction;
 
+        if ($contract->type === 'Private Office' && $contract->po_snapshot) {
+            return redirect()->route('po.verify', $token);
+        }
+
         // Sesuaikan path view dengan lokasi file
         return view('layouts.publicpage.contract-verify', compact('contract', 'transaction'));
     }
@@ -46,6 +50,10 @@ class PublicContractController extends Controller
             ->firstOrFail();
 
         $transaction = $addendum->transaction ?? $addendum->contract->transaction;
+
+        if ($addendum->po_snapshot && $addendum->contract?->type === 'Private Office') {
+            return redirect()->route('po.verify', $token);
+        }
 
         return view('layouts.publicpage.addendum-verify', compact('addendum', 'transaction'));
     }

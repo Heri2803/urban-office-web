@@ -3,19 +3,21 @@
 @section('title', 'Perpanjang Kontrak')
 
 @section('content')
-<div class="max-w-3xl mx-auto py-8 px-4" x-data="renewForm()" x-init="init()">
+<div class="md:ml-60 lg:ml-64 min-h-screen bg-gray-50">
+<div class="max-w-5xl mx-auto py-8 px-4" x-data="renewForm()">
 
     {{-- Breadcrumb --}}
-    <nav class="flex mb-6 text-sm text-gray-500">
+    <nav class="flex mb-4 text-sm text-gray-500">
         <a href="{{ route('customer.contracts.index') }}" class="hover:text-orange-500">Kontrak Saya</a>
         <span class="mx-2">/</span>
         <span class="text-gray-700">Perpanjang</span>
     </nav>
 
-    <h1 class="text-2xl font-bold text-gray-800 mb-6">Perpanjang Kontrak</h1>
+    <h1 class="text-2xl font-bold text-gray-800">Perpanjang Sewa Virtual Office</h1>
+    <p class="text-sm text-gray-500 mt-1 mb-6">Lanjutkan masa sewa Anda. Pilih durasi, lalu selesaikan pembayaran.</p>
 
     {{-- Detail Kontrak Saat Ini --}}
-    <div class="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-sm">
+    <div class="bg-white rounded-2xl border border-gray-200 p-6 mb-6 shadow-sm">
         <h2 class="font-semibold text-gray-700 mb-4 flex items-center gap-2">
             <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -31,6 +33,10 @@
             <div>
                 <dt class="text-gray-500 text-xs uppercase tracking-wider">Tipe</dt>
                 <dd class="font-medium text-gray-800">{{ $contract->type }}</dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 text-xs uppercase tracking-wider">Kategori Paket</dt>
+                <dd class="font-medium text-gray-800">{{ $contract->transaction?->serviceCategory?->name ?? '-' }}</dd>
             </div>
             <div>
                 <dt class="text-gray-500 text-xs uppercase tracking-wider">Lokasi</dt>
@@ -53,183 +59,239 @@
         </dl>
     </div>
 
-    {{-- Form Pilih Durasi Perpanjangan --}}
-    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h2 class="font-semibold text-gray-700 mb-4">Pilih Durasi Perpanjangan</h2>
+    {{-- Loading State --}}
+    <div x-show="isLoading" class="bg-white rounded-2xl border border-gray-200 p-10 text-center shadow-sm">
+        <svg class="w-8 h-8 mx-auto animate-spin text-orange-500" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <p class="mt-3 text-gray-500">Memuat data harga...</p>
+    </div>
 
-        {{-- Loading State --}}
-        <div x-show="isLoading" class="text-center py-8">
-            <svg class="w-8 h-8 mx-auto animate-spin text-orange-500" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-            </svg>
-            <p class="mt-3 text-gray-500">Memuat data harga...</p>
-        </div>
+    {{-- Error State --}}
+    <div x-show="hasError" class="bg-red-50 text-red-600 p-4 rounded-xl text-center">
+        <p x-text="errorMessage"></p>
+        <button @click="fetchPackages" class="mt-2 text-sm underline">Coba Lagi</button>
+    </div>
 
-        {{-- Error State --}}
-        <div x-show="hasError" class="bg-red-50 text-red-600 p-4 rounded-lg text-center">
-            <p x-text="errorMessage"></p>
-            <button @click="fetchPackages" class="mt-2 text-sm underline">Coba Lagi</button>
-        </div>
+    {{-- Form dua kolom: kiri pilihan, kanan ringkasan --}}
+    <form @submit.prevent="submitForm" x-show="!isLoading && !hasError" class="grid lg:grid-cols-3 gap-6 items-start">
+        @csrf
 
-        {{-- Form Content --}}
-        <div x-show="!isLoading && !hasError">
+        {{-- KIRI --}}
+        <div class="lg:col-span-2 space-y-6">
 
-            {{-- Info Harga Dasar --}}
-            <div class="bg-blue-50 p-4 rounded-lg mb-6">
-                <p class="text-sm text-blue-800">
-                    <span class="font-medium">Harga per Bulan:</span>
-                    <span x-text="formatRupiah(pricePerMonth)"></span>
-                </p>
-                <p class="text-xs text-blue-600 mt-1">* Harga diambil dari paket yang tersedia</p>
+            {{-- Pilih durasi --}}
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+                    <h2 class="font-semibold text-gray-800">Pilih durasi</h2>
+                    <span class="text-xs text-gray-500">Harga/bulan: <span class="font-semibold text-gray-700" x-text="formatRupiah(pricePerMonth)"></span></span>
+                </div>
+
+                {{-- Segmented tabs --}}
+                <div class="inline-flex bg-gray-100 rounded-xl p-1 mb-5">
+                    <button type="button"
+                            @click="mode='paket'; if(!selectedPackageId && availablePackages.length){ selectPackage(availablePackages[0]) }"
+                            :class="mode==='paket' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'"
+                            class="px-4 py-1.5 rounded-lg text-sm font-medium transition">Paket</button>
+                    <button type="button"
+                            @click="mode='custom'; useCustomDuration()"
+                            :class="mode==='custom' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'"
+                            class="px-4 py-1.5 rounded-lg text-sm font-medium transition">Durasi khusus</button>
+                </div>
+
+                {{-- Paket --}}
+                <div x-show="mode==='paket'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <template x-for="pkg in availablePackages" :key="pkg.id">
+                        <div class="relative flex cursor-pointer rounded-xl border p-4 transition-all"
+                             :class="selectedPackageId === pkg.id ? 'border-orange-500 bg-orange-50 ring-1 ring-orange-500' : 'border-gray-200 hover:border-gray-300'"
+                             @click="selectPackage(pkg)">
+                            <div class="flex items-center mr-3">
+                                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
+                                     :class="selectedPackageId === pkg.id ? 'border-orange-500' : 'border-gray-300'">
+                                    <div class="w-2.5 h-2.5 rounded-full bg-orange-500" x-show="selectedPackageId === pkg.id"></div>
+                                </div>
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-sm font-semibold text-gray-900" x-text="pkg.name"></span>
+                                <span class="mt-0.5 text-xs text-gray-500">1 Tahun</span>
+                                <span class="mt-2 text-base font-bold text-gray-900" x-text="formatRupiah(packageYearly(pkg))"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                {{-- Durasi khusus --}}
+                <div x-show="mode==='custom'">
+                    <div class="flex gap-4 items-end">
+                        <div class="flex-1">
+                            <label class="block text-xs text-gray-500 mb-1">Jumlah</label>
+                            <input type="number" x-model.number="customDurationValue" min="1" max="5"
+                                   class="w-full border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500"
+                                   @input="mode='custom'; useCustomDuration()">
+                        </div>
+                        <div class="w-32">
+                            <label class="block text-xs text-gray-500 mb-1">Satuan</label>
+                            <select x-model="customDurationType"
+                                    class="w-full border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500"
+                                    @change="mode='custom'; useCustomDuration()">
+                                <option value="year">Tahun</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Minimal 1 tahun, maksimal 5 tahun</p>
+                </div>
             </div>
 
-            <form @submit.prevent="submitForm">
-                @csrf
+            {{-- Tanggal mulai --}}
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Tanggal Mulai Perpanjangan <span class="text-red-500">*</span>
+                </label>
+                <p class="text-xs text-gray-500 mb-3">
+                    Masa sewa baru harus dimulai setelah kontrak saat ini berakhir.
+                    Tanggal paling awal: <strong x-text="formatDate(minimumRenewalDate)"></strong>.
+                </p>
+                <input type="date" x-model="addendumDate"
+                       :min="minimumRenewalDate"
+                       @change="validateAddendumDate()"
+                       class="w-full border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 p-2.5"
+                       :class="addendumDateError ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : ''">
+                <p x-show="addendumDateError" x-text="addendumDateError" class="mt-1 text-xs text-red-500"></p>
+            </div>
+        </div>
 
-                <div class="space-y-6">
-
-                    {{-- Pilihan Paket Tersedia --}}
-                    <div x-show="availablePackages.length > 0">
-                        <label class="block text-sm font-medium text-gray-700 mb-3">Paket Tersedia</label>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <template x-for="pkg in availablePackages" :key="pkg.id">
-                                <div class="relative flex cursor-pointer rounded-lg border p-4 transition-all"
-                                     :class="selectedPackageId === pkg.id ? 'border-orange-500 bg-orange-50 ring-2 ring-orange-500' : 'border-gray-300 hover:border-gray-400'"
-                                     @click="selectPackage(pkg)">
-
-                                    <div class="flex items-center mr-3">
-                                        <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
-                                             :class="selectedPackageId === pkg.id ? 'border-orange-500' : 'border-gray-400'">
-                                            <div class="w-2.5 h-2.5 rounded-full bg-orange-500"
-                                                 x-show="selectedPackageId === pkg.id"></div>
-                                        </div>
-                                    </div>
-
-                                    <span class="flex flex-1">
-                                        <span class="flex flex-col">
-                                            <span class="block text-sm font-medium text-gray-900" x-text="pkg.name"></span>
-                                            <span class="mt-1 text-sm text-gray-500">
-                                                <span x-text="pkg.duration + ' ' + (pkg.duration_type === 'month' ? 'Bulan' : 'Tahun')"></span>
-                                            </span>
-                                            <span class="mt-2 text-lg font-semibold text-gray-900"
-                                                  x-text="formatRupiah(pkg.base_price)">
-                                            </span>
-                                        </span>
-                                    </span>
-                                </div>
-                            </template>
-                        </div>
+        {{-- KANAN: ringkasan sticky --}}
+        <aside class="lg:sticky lg:top-6">
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                <h3 class="font-semibold text-gray-800 mb-3">Ringkasan</h3>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between gap-3">
+                        <span class="text-gray-500">Durasi</span>
+                        <span class="font-medium text-gray-800 text-right" x-text="selectedDurationText"></span>
                     </div>
-
-                    {{-- ATAU Pilih Durasi Kustom --}}
-                    <div class="border-t pt-6">
-                        <label class="block text-sm font-medium text-gray-700 mb-3">
-                            Atau Pilih Durasi Kustom
-                        </label>
-
-                        <div class="flex gap-4 items-end">
-                            <div class="flex-1">
-                                <label class="block text-xs text-gray-500 mb-1">Jumlah</label>
-                                <input type="number"
-                                       x-model.number="customDurationValue"
-                                       min="1"
-                                       max="60"
-                                       class="w-full border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500"
-                                       @input="useCustomDuration">
-                            </div>
-                            <div class="w-32">
-                                <label class="block text-xs text-gray-500 mb-1">Satuan</label>
-                                <select x-model="customDurationType"
-                                        class="w-full border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500"
-                                        @change="useCustomDuration">
-                                    <option value="month">Bulan</option>
-                                    <option value="year">Tahun</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <p class="text-xs text-gray-500 mt-2">Maksimal 60 bulan (5 tahun)</p>
+                    <div class="flex justify-between gap-3" x-show="addendumDate">
+                        <span class="text-gray-500">Mulai</span>
+                        <span class="font-medium text-gray-800 text-right" x-text="formatDate(addendumDate)"></span>
                     </div>
-
-                    {{-- ✅ TAMBAHAN: Input Tanggal Addendum --}}
-                    <div class="border-t pt-6">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Tanggal Addendum <span class="text-red-500">*</span>
-                        </label>
-                        <p class="text-xs text-gray-500 mb-3">
-                            Tanggal ini akan tercetak di dokumen Addendum sebagai tanggal penerbitan dan tanggal mulai kontrak baru.
-                        </p>
-                        <input type="date"
-                               x-model="addendumDate"
-                               class="w-full border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 p-2.5"
-                               :class="addendumDateError ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : ''">
-                        <p x-show="addendumDateError"
-                           x-text="addendumDateError"
-                           class="mt-1 text-xs text-red-500"></p>
+                    <div class="flex justify-between gap-3" x-show="addendumDate">
+                        <span class="text-gray-500">Berakhir</span>
+                        <span class="font-medium text-gray-800 text-right" x-text="estimatedEndDate"></span>
                     </div>
-
-                    {{-- Ringkasan Durasi yang Dipilih --}}
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm text-gray-600">Durasi yang dipilih:</span>
-                            <span class="font-medium" x-text="selectedDurationText"></span>
-                        </div>
-                        {{-- ✅ Tampilkan estimasi end date jika addendum_date sudah diisi --}}
-                        <div x-show="addendumDate" class="mt-2 pt-2 border-t border-gray-200">
-                            <div class="flex justify-between items-center text-sm">
-                                <span class="text-gray-500">Mulai:</span>
-                                <span class="font-medium text-gray-700" x-text="formatDate(addendumDate)"></span>
-                            </div>
-                            <div class="flex justify-between items-center text-sm mt-1">
-                                <span class="text-gray-500">Berakhir (estimasi):</span>
-                                <span class="font-medium text-gray-700" x-text="estimatedEndDate"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Estimasi Total --}}
-                    <div class="bg-orange-50 p-4 rounded-lg">
-                        <p class="text-sm text-gray-600">Total Pembayaran</p>
-                        <p class="text-3xl font-bold text-orange-700" x-text="formatRupiah(estimatedTotal)"></p>
-                        <p class="text-xs text-gray-500 mt-2" x-text="calculationDetail"></p>
-                    </div>
-
-                    {{-- Loading Submit --}}
-                    <div x-show="isSubmitting" class="flex items-center gap-2 text-orange-600">
-                        <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                        </svg>
-                        <span class="text-sm">Memproses...</span>
-                    </div>
-
-                    {{-- Error Submit --}}
-                    <div x-show="submitError"
-                         class="bg-red-50 text-red-600 p-3 rounded-lg text-sm"
-                         x-text="submitError"></div>
-
-                    {{-- Buttons --}}
-                    <div class="flex gap-3 pt-4">
-                        <button type="submit"
-                                :disabled="isSubmitting || estimatedTotal <= 0 || !addendumDate"
-                                class="px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                            Lanjut ke Pembayaran
-                        </button>
-                        <a href="{{ route('customer.contracts.index') }}"
-                           class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition">
-                            Batal
-                        </a>
-                    </div>
-
                 </div>
-            </form>
+
+                {{-- Rincian & voucher --}}
+                <div class="mt-4 pt-4 border-t border-gray-100 space-y-2.5">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Subtotal</span>
+                        <span class="font-medium text-gray-800" x-text="formatRupiah(estimatedTotal)"></span>
+                    </div>
+
+                    {{-- Input voucher --}}
+                    <template x-if="!appliedPromo">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-xs text-gray-500">Punya kupon/voucher?</span>
+                                <button type="button" @click="showPromoModal = true" class="text-xs font-medium text-orange-600 hover:underline">Lihat kupon saya</button>
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="text" x-model="promoInput" placeholder="Kode voucher"
+                                       @keydown.enter.prevent="applyPromo()"
+                                       class="flex-1 min-w-0 border-gray-300 rounded-lg text-sm px-3 py-2 focus:ring-orange-500 focus:border-orange-500 uppercase placeholder:normal-case">
+                                <button type="button" @click="applyPromo()" :disabled="promoLoading"
+                                        class="px-3 py-2 text-sm font-medium rounded-lg bg-gray-800 text-white hover:bg-gray-900 disabled:opacity-50 whitespace-nowrap">
+                                    <span x-show="!promoLoading">Gunakan</span>
+                                    <span x-show="promoLoading">...</span>
+                                </button>
+                            </div>
+                            <p x-show="promoError" x-text="promoError" class="mt-1 text-xs text-red-500"></p>
+                        </div>
+                    </template>
+
+                    {{-- Voucher terpasang --}}
+                    <template x-if="appliedPromo">
+                        <div class="flex justify-between items-center text-sm bg-green-50 border border-green-100 rounded-lg px-3 py-2">
+                            <span class="text-green-700 font-medium truncate">Voucher <span x-text="appliedPromo.code"></span></span>
+                            <span class="flex items-center gap-2 shrink-0">
+                                <span class="text-green-700 font-semibold" x-text="'- ' + formatRupiah(discountAmount)"></span>
+                                <button type="button" @click="removePromo()" class="text-gray-400 hover:text-red-500 text-base leading-none" title="Hapus voucher">&times;</button>
+                            </span>
+                        </div>
+                    </template>
+                </div>
+
+                {{-- Total --}}
+                <div class="mt-3 pt-3 border-t border-gray-100">
+                    <p class="text-xs text-gray-500">Total Pembayaran</p>
+                    <p class="text-3xl font-bold text-orange-600 leading-tight mt-1" x-text="formatRupiah(grandTotal)"></p>
+                    <p class="text-xs text-gray-400 mt-1" x-text="calculationDetail"></p>
+                </div>
+
+                <div x-show="submitError" class="mt-4 bg-red-50 text-red-600 p-3 rounded-lg text-sm" x-text="submitError"></div>
+
+                <div x-show="isSubmitting" class="mt-4 flex items-center gap-2 text-orange-600">
+                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span class="text-sm">Memproses...</span>
+                </div>
+
+                <button type="submit"
+                        :disabled="isSubmitting || estimatedTotal <= 0 || !addendumDate"
+                        class="w-full mt-4 px-6 py-3 bg-orange-500 text-white text-sm font-semibold rounded-xl hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                    Lanjut ke Pembayaran
+                </button>
+                <a href="{{ route('customer.contracts.index') }}"
+                   class="block text-center mt-3 text-sm text-gray-500 hover:text-gray-700">Batal</a>
+            </div>
+        </aside>
+    </form>
+
+    {{-- Modal Kupon & Promo Saya --}}
+    <style>[x-cloak]{display:none!important}</style>
+    <div x-show="showPromoModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/50" @click="showPromoModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-900">Kupon &amp; Promo Saya</h3>
+                <button type="button" @click="showPromoModal = false" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+            </div>
+
+            <template x-if="userVouchers.length === 0 && publicPromos.length === 0">
+                <div class="text-center py-10 border-2 border-dashed border-gray-200 rounded-xl">
+                    <svg class="w-12 h-12 text-gray-300 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                    <p class="text-gray-500 text-sm">Anda belum memiliki kupon tersimpan.</p>
+                    <a href="{{ route('deals') }}" class="text-orange-600 hover:underline text-sm mt-1 inline-block">Cari Kupon Disini</a>
+                </div>
+            </template>
+
+            <div class="space-y-3">
+                <template x-for="(v, idx) in userVouchers.concat(publicPromos)" :key="idx">
+                    <div class="border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3 sm:items-center justify-between hover:border-orange-300 hover:bg-orange-50 transition">
+                        <div class="flex-1 min-w-0">
+                            <span class="inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-orange-100 text-orange-700" x-text="v.code"></span>
+                            <p class="font-semibold text-gray-900 mt-1" x-text="v.name"></p>
+                            <p class="text-xs text-gray-500 line-clamp-2" x-text="v.description"></p>
+                            <p class="text-[11px] text-gray-400 mt-1">
+                                Min. transaksi Rp <span x-text="formatPrice(v.min_transaction)"></span>
+                                <template x-if="v.end_date"><span> &middot; s/d <span x-text="formatExpiry(v.end_date)"></span></span></template>
+                            </p>
+                        </div>
+                        <div class="shrink-0 flex flex-col items-stretch sm:items-end gap-1">
+                            <p x-show="estimatedTotal < (Number(v.min_transaction) || 0)" class="text-[11px] text-red-500 sm:text-right">Belum memenuhi minimum</p>
+                            <button type="button"
+                                    @click="promoInput = v.code; showPromoModal = false; applyPromo()"
+                                    :disabled="estimatedTotal < (Number(v.min_transaction) || 0)"
+                                    class="text-white text-sm font-semibold py-1.5 px-4 rounded-lg transition"
+                                    :class="estimatedTotal < (Number(v.min_transaction) || 0) ? 'bg-gray-300 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'">
+                                Gunakan
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
         </div>
     </div>
 </div>
-
-{{-- Include Modal Component --}}
-@include('layouts.components.midtrans-payment-modal')
+</div>
 
 @endsection
 
@@ -246,18 +308,33 @@
             errorMessage: '',
             availablePackages: [],
             _selectedPackageId: null,
+            customPricingPackageId: null,
+            originalCategoryId: @js((int) ($contract->transaction->service_category_id ?? 0)),
             customDurationValue: 1,
-            customDurationType: 'month',
+            customDurationType: 'year',
             isSubmitting: false,
             submitError: '',
-            pricePerMonthOverride: 0,
+            mode: 'paket', // 'paket' | 'custom' — untuk segmented tabs
 
             // ✅ TAMBAHAN: state untuk addendum date
             addendumDate: '',
             addendumDateError: '',
+            minimumRenewalDate: @js($contract->end_date
+                ? $contract->end_date->copy()->addDay()->toDateString()
+                : now()->toDateString()),
+
+            // Voucher / diskon
+            promoInput: '',
+            appliedPromo: null,     // { code, discount_amount }
+            promoLoading: false,
+            promoError: '',
+            promoContext: { location_id: @js((int) ($contract->transaction->location_id ?? 0)), room_type: @js($contract->transaction->room_type ?? 'Virtual Office') },
+            showPromoModal: false,
+            userVouchers: @json($userVouchers ?? []),
+            publicPromos: @json($publicPromos ?? []),
 
             // Route dari Blade — hindari hardcode di JS
-            packagesUrl: '{{ route("virtual-office-packages") ?? "/virtual-office-packages" }}',
+            packagesUrl: @js(route('virtual-office-packages')),
 
             // Getter/Setter
             get selectedPackageId() {
@@ -270,6 +347,11 @@
 
             // Init
             async init() {
+                if (!this.addendumDate) {
+                    this.addendumDate = this.minimumRenewalDate;
+                }
+                // Reset voucher bila subtotal berubah (ganti durasi/tier) — wajib apply ulang
+                this.$watch('estimatedTotal', () => { this.appliedPromo = null; this.promoError = ''; });
                 await this.fetchPackages();
             },
 
@@ -279,22 +361,24 @@
                 this.hasError  = false;
 
                 try {
-                    const response = await fetch('/virtual-office-packages');
+                    const response = await fetch(this.packagesUrl);
 
                     if (!response.ok) {
                         throw new Error('Gagal memuat daftar paket');
                     }
 
                     const data = await response.json();
-                    this.availablePackages = data;
-
-                    const defaultPackage = this.availablePackages.find(p =>
-                        p.duration_type === 'year' && p.duration === 1
-                    ) || this.availablePackages[0];
-
-                    if (defaultPackage) {
-                        this.selectPackage(defaultPackage);
+                    if (!data.success || !Array.isArray(data.data) || data.data.length === 0) {
+                        throw new Error(data.message || 'Daftar paket Virtual Office belum tersedia.');
                     }
+                    this.availablePackages = data.data;
+
+                    // Skema Virtual Office: default perpanjangan = 1 Tahun.
+                    // (Untuk Private Office nanti skema durasinya berbeda.)
+                    this.mode                = 'custom';
+                    this.customDurationType  = 'year';
+                    this.customDurationValue = 1;
+                    this.useCustomDuration();
 
                 } catch (error) {
                     console.error('Fetch error:', error);
@@ -309,30 +393,17 @@
             selectPackage(pkg) {
                 this._selectedPackageId = pkg.id;
 
-                // ✅ FIX: reset override saat pilih paket
-                this.pricePerMonthOverride = 0;
             },
 
             // Gunakan durasi kustom
             useCustomDuration() {
+                const previousPackage = this.selectedPackage;
                 this._selectedPackageId = null;
-
-                // ✅ FIX: set override dari paket terakhir yang dipilih jika ada
-                if (this.availablePackages.length > 0) {
-                    const monthlyPkg = this.availablePackages.find(p =>
-                        p.duration_type === 'month' && p.duration === 1
-                    );
-                    if (monthlyPkg) {
-                        this.pricePerMonthOverride = monthlyPkg.base_price;
-                    } else {
-                        const yearlyPkg = this.availablePackages.find(p =>
-                            p.duration_type === 'year' && p.duration === 1
-                        );
-                        if (yearlyPkg) {
-                            this.pricePerMonthOverride = yearlyPkg.base_price / 12;
-                        }
-                    }
-                }
+                const currentPackage = this.availablePackages.find(p => p.id === this.customPricingPackageId);
+                const originalPackage = this.availablePackages.find(p =>
+                    Number(p.service_category_id) === this.originalCategoryId
+                );
+                this.customPricingPackageId = (previousPackage || currentPackage || originalPackage || null)?.id ?? null;
             },
 
             // Computed: paket yang dipilih
@@ -340,46 +411,35 @@
                 return this.availablePackages.find(p => p.id === this._selectedPackageId);
             },
 
+            get pricingPackage() {
+                return this.selectedPackage || this.availablePackages.find(p => p.id === this.customPricingPackageId);
+            },
+
+            // Harga bulanan & tahunan sebuah tier
+            packageMonthly(pkg) {
+                return pkg.duration_type === 'month'
+                    ? pkg.base_price / pkg.duration
+                    : pkg.base_price / (pkg.duration * 12);
+            },
+            packageYearly(pkg) {
+                return this.packageMonthly(pkg) * 12;
+            },
+
             // Computed: Harga per bulan
             get pricePerMonth() {
-                if (this.selectedPackage) {
-                    const pkg = this.selectedPackage;
-                    return pkg.duration_type === 'month'
-                        ? pkg.base_price / pkg.duration
-                        : pkg.base_price / (pkg.duration * 12);
-                }
-
-                if (this.pricePerMonthOverride > 0) {
-                    return this.pricePerMonthOverride;
-                }
-
-                if (this.availablePackages.length > 0) {
-                    const monthlyPkg = this.availablePackages.find(p =>
-                        p.duration_type === 'month' && p.duration === 1
-                    );
-                    if (monthlyPkg) return monthlyPkg.base_price;
-
-                    const yearlyPkg = this.availablePackages.find(p =>
-                        p.duration_type === 'year' && p.duration === 1
-                    );
-                    if (yearlyPkg) return yearlyPkg.base_price / 12;
-                }
-
-                return 0;
+                return this.pricingPackage ? this.packageMonthly(this.pricingPackage) : 0;
             },
 
             // Computed: durasi yang dipilih
             get selectedDuration() {
                 if (this.selectedPackage) {
-                    return {
-                        type: this.selectedPackage.duration_type,
-                        value: this.selectedPackage.duration,
-                    };
+                    // Skema Virtual Office: tier = perpanjangan 1 tahun
+                    return { type: 'year', value: 1 };
                 }
                 return {
                     type: this.customDurationType,
                     // ✅ FIX: validasi min 1
-                    value: Math.max(1, Math.min(this.customDurationValue, 60)),
+                    value: Math.max(1, Math.min(this.customDurationValue, 5)),
                 };
             },
 
@@ -387,18 +447,17 @@
             get selectedDurationText() {
                 const dur     = this.selectedDuration;
                 const satuan  = dur.type === 'month' ? 'Bulan' : 'Tahun';
-                const custom  = this.selectedPackage ? '' : ' (Custom)';
-                return `${dur.value} ${satuan}${custom}`;
+                return `${dur.value} ${satuan}`;
             },
 
             // Computed: estimasi total
             get estimatedTotal() {
                 if (this.selectedPackage) {
-                    return this.selectedPackage.base_price;
+                    return this.pricePerMonth * 12; // Skema VO: 1 tahun
                 }
 
                 // ✅ FIX: validasi min 1
-                if (this.customDurationValue < 1 || this.customDurationValue > 60) {
+                if (this.customDurationValue < 1 || this.customDurationValue > 5) {
                     return 0;
                 }
 
@@ -414,20 +473,18 @@
             // Computed: detail kalkulasi
             get calculationDetail() {
                 if (this.selectedPackage) {
-                    const pkg    = this.selectedPackage;
-                    const satuan = pkg.duration_type === 'month' ? 'Bulan' : 'Tahun';
-                    return `Paket ${pkg.duration} ${satuan} - ${pkg.name}`;
+                    return `Paket 1 Tahun - ${this.selectedPackage.name}`;
                 }
 
                 const price = this.pricePerMonth;
                 if (price <= 0) return '';
 
                 if (this.customDurationValue < 1) {
-                    return 'Minimal durasi adalah 1 bulan';
+                    return 'Minimal durasi adalah 1 tahun';
                 }
 
-                if (this.customDurationValue > 60) {
-                    return 'Maksimal 60 bulan (5 tahun)';
+                if (this.customDurationValue > 5) {
+                    return 'Maksimal durasi adalah 5 tahun';
                 }
 
                 const dur          = this.selectedDuration;
@@ -476,12 +533,74 @@
                 }).format(amount);
             },
 
+            // ===== Voucher =====
+            get discountAmount() {
+                return this.appliedPromo ? (this.appliedPromo.discount_amount || 0) : 0;
+            },
+            get grandTotal() {
+                return Math.max(0, this.estimatedTotal - this.discountAmount);
+            },
+            async applyPromo() {
+                this.promoError = '';
+                const code = (this.promoInput || '').trim();
+                if (!code) { this.promoError = 'Masukkan kode voucher.'; return; }
+                if (this.estimatedTotal <= 0) { this.promoError = 'Pilih durasi dulu.'; return; }
+
+                this.promoLoading = true;
+                try {
+                    const res = await fetch('{{ route("promo.check") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept':       'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify({
+                            promo_code:  code,
+                            location_id: this.promoContext.location_id,
+                            room_type:   this.promoContext.room_type,
+                            subtotal:    this.estimatedTotal,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        throw new Error(data.message || 'Voucher tidak valid.');
+                    }
+                    this.appliedPromo = {
+                        code:            code,
+                        discount_amount: Number(data.data?.discount_amount) || 0,
+                    };
+                } catch (e) {
+                    this.appliedPromo = null;
+                    this.promoError = e.message || 'Gagal memeriksa voucher.';
+                } finally {
+                    this.promoLoading = false;
+                }
+            },
+            removePromo() {
+                this.appliedPromo = null;
+                this.promoInput = '';
+                this.promoError = '';
+            },
+            formatPrice(n) {
+                return new Intl.NumberFormat('id-ID').format(Number(n) || 0);
+            },
+            formatExpiry(d) {
+                if (!d) return '-';
+                return new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+            },
+
             // ✅ TAMBAHAN: Validasi addendum date
             validateAddendumDate() {
                 this.addendumDateError = '';
 
                 if (!this.addendumDate) {
-                    this.addendumDateError = 'Tanggal addendum wajib diisi';
+                    this.addendumDateError = 'Tanggal wajib diisi';
+                    return false;
+                }
+
+                if (this.addendumDate < this.minimumRenewalDate) {
+                    this.addendumDateError = `Tanggal mulai paling awal ${this.formatDate(this.minimumRenewalDate)}`;
                     return false;
                 }
 
@@ -497,12 +616,12 @@
 
                 // ✅ FIX: validasi min 1
                 if (!this.selectedPackage && this.customDurationValue < 1) {
-                    this.submitError = 'Minimal durasi adalah 1 bulan';
+                    this.submitError = 'Minimal durasi adalah 1 tahun';
                     return;
                 }
 
-                if (!this.selectedPackage && this.customDurationValue > 60) {
-                    this.submitError = 'Maksimal durasi adalah 60 bulan (5 tahun)';
+                if (!this.selectedPackage && this.customDurationValue > 5) {
+                    this.submitError = 'Maksimal durasi adalah 5 tahun';
                     return;
                 }
 
@@ -523,8 +642,12 @@
                 formData.append('addendum_date',  this.addendumDate); // ✅ TAMBAHAN
                 formData.append('_token', document.querySelector('meta[name="csrf-token"]').content);
 
-                if (this.selectedPackage) {
-                    formData.append('package_id', this.selectedPackage.id);
+                if (this.pricingPackage) {
+                    formData.append('package_id', this.pricingPackage.id);
+                }
+
+                if (this.appliedPromo) {
+                    formData.append('promo_code', this.appliedPromo.code);
                 }
 
                 try {
@@ -543,16 +666,25 @@
                         throw new Error(data.message || 'Gagal memproses perpanjangan');
                     }
 
-                    // Buka modal Midtrans
-                    if (window.MidtransModal && window.MidtransModal.open) {
-                        window.MidtransModal.open({
-                            order_id:     data.order_id,
-                            total_amount: data.total_amount,
-                            snap_token:   data.snap_token,
+                    // Buka popup pembayaran Midtrans (Snap) — tanpa modal perantara
+                    if (window.snap && typeof window.snap.pay === 'function') {
+                        const redirectUrl = '{{ route("customer.contracts.index") }}';
+                        const mailsUrl = '{{ route("dashboard.mails") }}';
+                        window.snap.pay(data.snap_token, {
+                            onSuccess: () => { window.location.href = redirectUrl; },
+                            onPending: () => { window.location.href = redirectUrl; },
+                            onError:   () => { this.submitError = 'Pembayaran gagal. Silakan coba lagi.'; },
+                            onClose:   () => {
+                                const goToMails = window.confirm(
+                                    'Pembayaran belum diselesaikan. Transaksi tetap tersimpan sebagai pending. Buka halaman Mails untuk melanjutkan pembayaran?'
+                                );
+                                if (goToMails) {
+                                    window.location.href = mailsUrl;
+                                }
+                            },
                         });
                     } else {
-                        // ✅ FIX: Hapus fallback __x.$data yang deprecated
-                        this.submitError = 'Modal pembayaran tidak tersedia. Silakan refresh halaman.';
+                        this.submitError = 'Gagal memuat pembayaran. Silakan refresh halaman.';
                     }
 
                 } catch (error) {

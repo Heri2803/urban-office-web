@@ -27,7 +27,7 @@ class TransactionSettledMail extends Mailable
     public function build()
     {
         return $this->subject("Transaksi Anda Telah Terselesaikan")
-                    ->view('emails.transaction_settled')
+                    ->view('layouts.emails.transaction_settled')
                     ->with([
                         'transaction' => $this->transaction
                     ])

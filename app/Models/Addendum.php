@@ -26,6 +26,16 @@ class Addendum extends Model
         'duration_type',
         'gross_amount',
         'file_path',
+        'signature_path',
+        'ematerai_path',
+        'ematerai_pdf_path',
+        'ematerai_pdf_needs_refresh',
+        'ematerai_serial_number',
+        'ematerai_uploaded_at',
+        'ematerai_uploaded_by',
+        'signed_at',
+        'signed_by_name',
+        'signed_ip',
         'public_token',
         'token_expires_at',
         'status',
@@ -33,14 +43,18 @@ class Addendum extends Model
     ];
 
     protected $casts = [
-        'addendum_date'    => 'date',
-        'start_date'       => 'date',
-        'end_date'         => 'date',
-        'token_expires_at' => 'datetime',
-        'gross_amount'     => 'decimal:2',
-        'addendum_order'   => 'integer',
-        'sequence_number'  => 'integer',
-        'duration'         => 'integer',
+        'po_snapshot' => \App\Casts\EncryptedPrivateOfficeSnapshot::class,
+        'addendum_date'        => 'date',
+        'start_date'           => 'date',
+        'end_date'             => 'date',
+        'signed_at'            => 'datetime',
+        'ematerai_uploaded_at' => 'datetime',
+        'token_expires_at'     => 'datetime',
+        'gross_amount'         => 'decimal:2',
+        'addendum_order'       => 'integer',
+        'sequence_number'      => 'integer',
+        'duration'             => 'integer',
+        'ematerai_pdf_needs_refresh' => 'boolean',
     ];
 
     // =========================================================
@@ -77,6 +91,15 @@ class Addendum extends Model
         return $this->hasMany(Addendum::class, 'parent_addendum_id');
     }
 
+    public function isTokenValid(): bool
+    {
+        if (! $this->public_token) {
+            return false;
+        }
+
+        return is_null($this->token_expires_at) || $this->token_expires_at->isFuture();
+    }
+
     // =========================================================
     // BOOT
     // =========================================================
@@ -91,9 +114,12 @@ class Addendum extends Model
                 $model->sequence_number = static::count() + 1;
             }
 
-            // Auto-set addendum_order per contract_id
+            // Auto-set addendum_order per contract_id (hanya menghitung addendum sah/lunas)
             if (!$model->addendum_order) {
-                $model->addendum_order = static::where('contract_id', $model->contract_id)->count() + 1;
+                $validCount = static::where('contract_id', $model->contract_id)
+                    ->whereIn('status', ['active', 'renewed'])
+                    ->count();
+                $model->addendum_order = $validCount + 2;
             }
 
             // Auto-set start_date = addendum_date
@@ -101,12 +127,12 @@ class Addendum extends Model
                 $model->start_date = $model->addendum_date;
             }
 
-            // Auto-set end_date dari start_date + duration
+            // Auto-set end_date dari start_date + duration (H-1 / subDay)
             if ($model->start_date && $model->duration && !$model->end_date) {
                 $start = Carbon::parse($model->start_date);
                 $model->end_date = $model->duration_type === 'year'
-                    ? $start->addYears($model->duration)
-                    : $start->addMonths($model->duration);
+                    ? $start->addYears($model->duration)->subDay()
+                    : $start->addMonths($model->duration)->subDay();
             }
 
             // Auto-set created_by jika admin
@@ -120,12 +146,12 @@ class Addendum extends Model
             if ($model->isDirty('addendum_date')) {
                 $model->start_date = $model->addendum_date;
 
-                // Recalculate end_date
+                // Recalculate end_date (H-1 / subDay)
                 if ($model->duration) {
                     $start = Carbon::parse($model->start_date);
                     $model->end_date = $model->duration_type === 'year'
-                        ? $start->addYears($model->duration)
-                        : $start->addMonths($model->duration);
+                        ? $start->addYears($model->duration)->subDay()
+                        : $start->addMonths($model->duration)->subDay();
                 }
             }
         });
@@ -134,6 +160,34 @@ class Addendum extends Model
     // =========================================================
     // ACCESSORS
     // =========================================================
+
+    /**
+     * Accessor nomor addendum.
+     * Jika nilai di database masih kosong (misal dokumen berstatus draft/pending),
+     * sediakan nomor kanonikal otomatis agar tidak kosong atau '-' saat dirender di PDF atau UI.
+     */
+    public function getAddendumNumberAttribute($value): ?string
+    {
+        if (!empty($value)) {
+            return $value;
+        }
+
+        if ($this->exists) {
+            $date    = Carbon::parse($this->addendum_date ?? $this->created_at ?? now());
+            $seq     = str_pad((int) ($this->sequence_number ?: $this->id), 3, '0', STR_PAD_LEFT);
+            $orderId = $this->transaction?->order_id ?? ('ADD-' . $this->id);
+            $isPrivateOffice = ($this->contract && $this->contract->type === 'Private Office') || !empty($this->po_snapshot);
+            $typeCode = $isPrivateOffice ? 'SO' : 'VO';
+
+            return $orderId
+                . '/ADD-' . $this->roman_order
+                . '/' . $typeCode . '/' . $seq
+                . '/Urban Office/' . $this->romanize($date->month)
+                . '/' . $date->year;
+        }
+
+        return $value;
+    }
 
     /**
      * Label romawi berdasarkan addendum_order
@@ -201,6 +255,30 @@ class Addendum extends Model
     }
 
     /**
+     * Apakah addendum sudah ditandatangani customer (Pihak Kedua).
+     */
+    public function isSigned(): bool
+    {
+        if (!is_null($this->signed_at)) {
+            return true;
+        }
+
+        if (!$this->id) {
+            return false;
+        }
+
+        return \Illuminate\Support\Facades\DB::table('po_document_versions')
+            ->where('addendum_id', $this->id)
+            ->whereNotNull('signed_at')
+            ->exists();
+    }
+
+    public function getIsSignedAttribute(): bool
+    {
+        return $this->isSigned();
+    }
+
+    /**
      * Sisa hari aktif
      */
     public function getRemainingDaysAttribute(): ?int
@@ -227,6 +305,51 @@ class Addendum extends Model
         $label = ucfirst($this->status);
 
         return "<span class=\"inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {$class}\">{$label}</span>";
+    }
+
+    public function emateraiUploader()
+    {
+        return $this->belongsTo(User::class, 'ematerai_uploaded_by');
+    }
+
+    public function hasEmateraiPdf(): bool
+    {
+        return !empty($this->ematerai_pdf_path)
+            && !$this->ematerai_pdf_needs_refresh
+            && Storage::disk('public')->exists($this->ematerai_pdf_path);
+    }
+
+    public function isFinalDocumentReady(): bool
+    {
+        return $this->isSigned() && $this->hasEmaterai();
+    }
+
+    public function getIsFinalDocumentReadyAttribute(): bool
+    {
+        return $this->isFinalDocumentReady();
+    }
+
+    public function getEmateraiPdfUrlAttribute(): ?string
+    {
+        if (!$this->ematerai_pdf_path) return null;
+        return asset('storage/' . $this->ematerai_pdf_path);
+    }
+
+    public function hasEmaterai(): bool
+    {
+        return (!empty($this->ematerai_path) && Storage::disk('public')->exists($this->ematerai_path))
+            || $this->hasEmateraiPdf();
+    }
+
+    public function getHasEmateraiAttribute(): bool
+    {
+        return $this->hasEmaterai();
+    }
+
+    public function getEmateraiUrlAttribute(): ?string
+    {
+        if (!$this->ematerai_path) return null;
+        return asset('storage/' . $this->ematerai_path);
     }
 
 
@@ -258,7 +381,7 @@ class Addendum extends Model
     // HELPERS
     // =========================================================
 
-    private function romanize(int $number): string
+    public function romanize(int $number): string
     {
         $map = [
             'M' => 1000, 'CM' => 900, 'D' => 500, 'CD' => 400,

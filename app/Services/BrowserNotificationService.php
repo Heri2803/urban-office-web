@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Surat;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class BrowserNotificationService
@@ -145,6 +146,91 @@ class BrowserNotificationService
         }
 
         return $results;
+    }
+
+    /**
+     * Kirim push notification ke Mobile API Node.js (non-blocking, aman privasi lock screen).
+     * Dipanggil SETELAH DB::commit() agar tidak menahan database lock.
+     *
+     * @param  string  $kind  'masuk' | 'pickup'
+     */
+    public function sendMobilePush(int $userId, Surat $surat, string $kind = 'masuk'): bool
+    {
+        $baseUrl = rtrim((string) config('services.mobile_api.url', ''), '/');
+        $secret = (string) config('services.mobile_api.internal_push_secret', '');
+
+        if ($baseUrl === '' || $secret === '') {
+            Log::debug('Mobile push skipped: MOBILE_API_URL atau INTERNAL_PUSH_SECRET belum dikonfigurasi.', [
+                'user_id'  => $userId,
+                'surat_id' => $surat->id,
+                'kind'     => $kind,
+            ]);
+            return false;
+        }
+
+        if ($kind === 'pickup') {
+            $title = 'Status Surat / Paket';
+            $body = 'Status surat/paket Anda di cabang Urban Office telah diperbarui (diambil/dikirim). Buka aplikasi untuk melihat detail.';
+        } else {
+            $title = 'Surat / Paket Masuk Baru';
+            $body = 'Ada surat/paket baru untuk perusahaan Anda di cabang Urban Office. Buka aplikasi untuk melihat detail.';
+        }
+
+        $endpoint = $baseUrl . '/api/v1/internal/push-notification';
+        $payload = [
+            'user_id'      => $userId,
+            'title'        => $title,
+            'body'         => $body,
+            'type'         => 'surat',
+            'reference_id' => (string) $surat->id,
+            'save_in_app'  => false,
+        ];
+
+        try {
+            $response = Http::withHeaders([
+                'X-Internal-Secret' => $secret,
+            ])
+                ->acceptJson()
+                ->connectTimeout(2)
+                ->timeout(5)
+                ->post($endpoint, $payload);
+
+            if ($response->failed()) {
+                Log::warning('Mobile push notification returned non-2xx response.', [
+                    'user_id'  => $userId,
+                    'surat_id' => $surat->id,
+                    'kind'     => $kind,
+                    'status'   => $response->status(),
+                    'body'     => mb_substr((string) $response->body(), 0, 250),
+                ]);
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Mobile push notification failed (non-blocking).', [
+                'user_id'  => $userId,
+                'surat_id' => $surat->id,
+                'kind'     => $kind,
+                'error'    => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    /**
+     * Kirim push notification ke banyak user secara berurutan (non-blocking).
+     *
+     * @param  array<int, int|string>  $userIds
+     */
+    public function sendMobilePushToMultipleUsers(array $userIds, Surat $surat, string $kind = 'masuk'): void
+    {
+        $uniqueIds = array_values(array_unique(array_map('intval', $userIds)));
+        foreach ($uniqueIds as $uid) {
+            if ($uid > 0) {
+                $this->sendMobilePush($uid, $surat, $kind);
+            }
+        }
     }
 
     /**
