@@ -6,9 +6,10 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, Notifiable;
 
@@ -22,8 +23,10 @@ class User extends Authenticatable
         'profile_photo',
         'google_id',
         'mitra_id',
+        'notaris_profile_id',
         'location_id', // ← TAMBAHKAN INI
         'role', // ← JANGAN LUPA INI JIKA BELUM ADA
+        'is_active',
     ];
 
     protected $hidden = [
@@ -34,17 +37,13 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'is_active' => 'boolean',
     ];
 
     // ========== RELATIONSHIPS ==========
     public function transactions()
     {
         return $this->hasMany(Transaction::class, 'user_id');
-    }
-
-    public function logs()
-    {
-        return $this->hasMany(ActivityLog::class);
     }
 
     public function promos()
@@ -54,9 +53,35 @@ class User extends Authenticatable
                     ->withTimestamps();
     }
 
+    /**
+     * Kupon milik user yang sudah diklaim, belum dipakai, dan masih aktif.
+     */
+    public function activeClaimedPromos()
+    {
+        return $this->promos()
+                    ->wherePivot('is_claimed', true)
+                    ->wherePivot('is_used', false)
+                    ->where('status', 'active')
+                    ->where('is_approved', true)
+                    ->where('discount_amount', '>', 0)
+                    ->where('end_date', '>=', now()->startOfDay())
+                    ->with('type')
+                    ->get();
+    }
+
     public function mitra()
     {
         return $this->belongsTo(Mitra::class);
+    }
+
+    public function notarisProfile()
+    {
+        return $this->belongsTo(NotarisProfile::class, 'notaris_profile_id');
+    }
+
+    public function notarisRequests()
+    {
+        return $this->hasMany(NotarisServiceRequest::class, 'user_id');
     }
 
     public function location()
@@ -81,9 +106,16 @@ class User extends Authenticatable
     /**
      * Scope untuk mendapatkan customer berdasarkan location admin
      */
-        public function scopeCustomersByAdminLocation($query, $adminId)
+    public function scopeCustomersByAdminLocation($query, $adminId)
     {
         $admin = User::find($adminId);
+        if (!$admin) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($admin->role === 'superadmin' || $admin->role === 'finance' || in_array((int) $admin->id, config('access.superadmin_user_ids', []), true)) {
+            return $query->where('role', 'customer');
+        }
         
         // Get customer IDs yang pernah booking di location admin
         $customerIds = Transaction::where('location_id', $admin->location_id)
@@ -131,6 +163,14 @@ class User extends Authenticatable
     // ========== METHODS ==========
     
     /**
+     * Cek apakah user adalah superadmin
+     */
+    public function isSuperAdmin()
+    {
+        return $this->role === 'superadmin';
+    }
+
+    /**
      * Cek apakah user adalah admin
      */
     public function isAdmin()
@@ -149,9 +189,13 @@ class User extends Authenticatable
     /**
      * Cek apakah user adalah customer
      */
-    public function isCustomer()
+    public function isCustomer(): bool
     {
-        return $this->role === 'customer';
+        return $this->role === 'customer' || (
+            $this->mitra_id === null ||
+            !$this->mitra ||
+            !in_array($this->mitra->status, ['approved', 'active'])
+        );
     }
 
     /**
@@ -172,6 +216,26 @@ class User extends Authenticatable
         return $this->mitra_id !== null && 
                $this->mitra && 
                $this->mitra->status === 'pending';
+    }
+
+    /**
+     * Cek apakah user adalah notaris yang sudah approved
+     */
+    public function isNotaris(): bool
+    {
+        return $this->role === 'notaris' && 
+               $this->notaris_profile_id !== null && 
+               $this->notarisProfile !== null && 
+               $this->notarisProfile->status === 'approved';
+    }
+
+    /**
+     * Cek apakah user memiliki pendaftaran notaris pending
+     */
+    public function hasPendingNotaris(): bool
+    {
+        return $this->role === 'notaris' && 
+               (!$this->notarisProfile || $this->notarisProfile->status === 'pending');
     }
 
     /**
@@ -284,6 +348,22 @@ class User extends Authenticatable
      */
     public function unreadSuratsCount(): int
     {
+        if (!Schema::hasTable('surat_user')) {
+            return 0;
+        }
         return $this->unreadSurats()->count();
+    }
+
+    public function affiliateProfile()
+    {
+        return $this->hasOne(AffiliateProfile::class, 'user_id');
+    }
+
+    public function isAffiliate(): bool
+    {
+        if (!Schema::hasTable('affiliate_profiles')) {
+            return false;
+        }
+        return $this->affiliateProfile()->where('is_active', true)->exists();
     }
 }

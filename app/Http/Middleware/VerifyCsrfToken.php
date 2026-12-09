@@ -12,9 +12,7 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
+        'midtrans/callback',
         'midtrans/notification',
-         '/payment/*',// Tambahkan route notification Midtrans
-         'pricing/api/request', // TAMBAHKAN INI
-        'pricing/api/*', // atau gunakan wildcard untuk semua route di pricing/api
     ];
 }   

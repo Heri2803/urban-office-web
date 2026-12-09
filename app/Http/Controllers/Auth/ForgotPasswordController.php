@@ -12,6 +12,7 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\ResetPasswordOtpMail;
 
@@ -47,12 +48,12 @@ class ForgotPasswordController extends Controller
     DB::table('password_reset_tokens')->where('email', $email)->delete();
     DB::table('password_reset_tokens')->insert([
         'email'      => $email,
-        'token'      => Hash::make($otp),  // <-- HARUS di-hash
+        'token'      => Hash::make((string) $otp),  // <-- HARUS di-hash
         'created_at' => now()
     ]);
+    Cache::forget('otp_attempts:' . strtolower($email));
 
-    // 5. Kirim OTP asli ke email user (gunakan SendGrid atau Mail::send)
-     // Kirim OTP via email
+    // 5. Kirim OTP via email (SMTP info@urbanoffice.id)
     Mail::to($email)->send(new ResetPasswordOtpMail($otp));
 
     return response()->json(['message' => 'OTP berhasil dikirim ke email.']);
@@ -67,16 +68,29 @@ class ForgotPasswordController extends Controller
         'otp' => 'required|digits:6',
     ]);
 
-    // 1. Ambil record berdasarkan email
+    $emailKey = strtolower(trim($request->email));
+    $attemptCacheKey = 'otp_attempts:' . $emailKey;
+
+    // 1. Ambil record berdasarkan email (masa berlaku 15 menit)
     $record = DB::table('password_reset_tokens')
         ->where('email', $request->email)
-        ->where('created_at', '>', now()->subMinutes(60)) // OTP berlaku 60 menit
+        ->where('created_at', '>', now()->subMinutes(15))
         ->first();
 
-    // 2. Cek apakah ada record dan cocok dengan OTP
-    if (!$record || !Hash::check($request->otp, $record->token)) {
+    // 2. Cek apakah ada record dan cocok dengan OTP (tanpa mencatat OTP plaintext ke log)
+    if (!$record || !Hash::check((string) $request->otp, $record->token)) {
+        $attempts = (int) Cache::get($attemptCacheKey, 0) + 1;
+        Cache::put($attemptCacheKey, $attempts, now()->addMinutes(15));
+        if ($attempts >= 5) {
+            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+            Cache::forget($attemptCacheKey);
+            return response()->json(['message' => 'Terlalu banyak percobaan gagal. Silakan minta kode OTP baru.'], 429);
+        }
+
         return response()->json(['message' => 'Kode OTP tidak valid atau sudah kadaluarsa.'], 400);
     }
+
+    Cache::forget($attemptCacheKey);
 
     // 3. Hapus OTP lama
     DB::table('password_reset_tokens')->where('email', $request->email)->delete();
@@ -91,11 +105,9 @@ class ForgotPasswordController extends Controller
 
     // 5. Kirim response sukses dengan redirect URL
     return response()->json([
-        'message' => 'Verifikasi berhasil.',
-        'redirect_url' => route('password.reset', [
-            'token' => $reset_token,
-            'email' => $request->email
-        ])
+        'success' => true,
+        'message' => 'OTP berhasil diverifikasi.',
+        'token' => $reset_token
     ]);
 }
 
@@ -109,9 +121,10 @@ class ForgotPasswordController extends Controller
         'password' => ['required', 'confirmed', PasswordRule::defaults()],
     ]);
 
-    // 1. Ambil record token dari DB
+    // 1. Ambil record token dari DB (berlaku 30 menit)
     $reset = DB::table('password_reset_tokens')
         ->where('email', $request->email)
+        ->where('created_at', '>', now()->subMinutes(30))
         ->first();
 
     if (!$reset) {

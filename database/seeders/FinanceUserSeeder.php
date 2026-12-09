@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class FinanceUserSeeder extends Seeder
 {
@@ -17,7 +17,9 @@ class FinanceUserSeeder extends Seeder
             ['email' => 'finance@urbanoffice.com'],
             [
                 'name' => 'Finance Admin',
-                'password' => Hash::make('password123'),
+                // Cast 'password' => 'hashed' di model User meng-hash otomatis.
+                // Jangan Hash::make() (akan double-hash & login gagal).
+                'password' => env('FINANCE_USER_DEFAULT_PASSWORD', Str::random(16)),
                 'role' => 'finance',
                 'telephone' => '081234567890',
                 'alamat' => 'Urban Office HQ',

@@ -80,6 +80,7 @@
             <!-- Form -->
             <form method="POST" action="{{ route('login') }}" class="space-y-4 md:space-y-5">
                 @csrf
+                <input type="hidden" name="redirect_to" value="{{ request('redirect_to', old('redirect_to')) }}">
                 
                 <!-- Email -->
                 <div>
@@ -152,7 +153,7 @@
                 <!-- Register link -->
                 <div class="text-center pt-2 md:pt-3 text-xs md:text-sm text-gray-600">
                     Belum punya akun?
-                    <a href="{{ route('register') }}" class="text-orange-500 hover:text-orange-600 font-semibold">Daftar sekarang</a>
+                    <a href="{{ route('register', request()->filled('redirect_to') ? ['redirect_to' => request('redirect_to')] : []) }}" class="text-orange-500 hover:text-orange-600 font-semibold">Daftar sekarang</a>
                 </div>
             </form>
         </div>

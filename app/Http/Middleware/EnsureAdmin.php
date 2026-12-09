@@ -21,17 +21,17 @@ class EnsureAdmin
             return redirect()->route('login');
         }
         
-        // 2. Cek role admin atau finance
+        // 2. Cek role admin, finance, atau superadmin
         $user = Auth::user();
         
-        if (!in_array($user->role, ['admin', 'finance'])) { // ❌ HANYA 'admin' atau 'finance' yang boleh
+        if (!in_array($user->role, ['admin', 'finance', 'superadmin'], true)) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Forbidden. Admin or Finance access required'
+                    'message' => 'Forbidden. Admin, Finance, or Superadmin access required'
                 ], 403);
             }
-            abort(403, 'Forbidden. Admin or Finance access required');
+            abort(403, 'Forbidden. Admin, Finance, or Superadmin access required');
         }
         
         return $next($request);

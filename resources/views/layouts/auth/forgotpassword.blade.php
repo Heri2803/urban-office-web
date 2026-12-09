@@ -33,7 +33,7 @@
     <div class="absolute top-6 md:top-8 left-1/2 transform -translate-x-1/2 text-center z-30">
         <div class="mb-2 md:mb-3">
             <div class="w-10 h-10 md:w-14 md:h-14 mx-auto mb-1 md:mb-2 bg-white rounded-lg flex items-center justify-center shadow-lg">
-                <img src="/assets/LOGO_URBAN_OFFICE.png" alt="Urban Office Logo" class="w-8 h-8 md:w-10 md:h-10 object-contain" />
+                <img src="/myurbanoffice/assets/LOGO_URBAN_OFFICE.png" alt="Urban Office Logo" class="w-8 h-8 md:w-10 md:h-10 object-contain" />
             </div>
         </div>
         <h1 class="text-lg md:text-xl font-bold text-white mb-1">URBANOFFICE</h1>
@@ -149,9 +149,12 @@
                         <div x-ref="otpContainer" class="flex justify-center gap-2 mb-4">
                             @for ($i = 0; $i < 6; $i++)
                                 <input type="text" maxlength="1"
+                                       x-ref="otp_{{ $i }}"
                                        @input="handleOtpInput($event.target, $event.target.nextElementSibling)"
-                                       class="w-12 h-12 text-center text-xl font-bold border-2 border-gray-300 rounded-lg focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none">
+                                       class="w-12 h-12 text-center text-xl font-bold border-2 border-gray-300 rounded-lg
+                                              focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none">
                             @endfor
+
                         </div>
                         <p x-show="otpError" x-text="otpError" class="text-sm text-red-500 mt-1 text-center"></p>
                     </div>
@@ -217,72 +220,78 @@ document.addEventListener('alpine:init', () => {
                 if(this.countdown <= 0) clearInterval(this.timerInterval);
             }, 1000);
         },
-
-        async sendOtpRequest(resend = false) {
-            this.loading = true;
-            this.emailError = null;
-
+        async sendOtpRequest() {
             try {
                 const response = await fetch('{{ route('password.send_otp') }}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
-                    body: JSON.stringify({ email: this.email })
+                    body: JSON.stringify({
+                        email: this.email
+                    })
                 });
-                const data = await response.json();
-                if(!response.ok) {
-                    this.emailError = data.message || 'Jika email terdaftar, kode OTP telah dikirim.';
-                    return;
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
                 }
 
+                const result = await response.json();
+
+                // 🔑 Set modal OTP muncul
                 this.otpModal = true;
+
+                // 🔑 Jalankan countdown timer
                 this.startTimer();
-                if(resend) alert(data.message);
-            } catch(err) {
-                console.error(err);
-                this.emailError = 'Terjadi kesalahan jaringan. Coba lagi.';
-            } finally {
-                this.loading = false;
+
+                // Opsional: tampilkan pesan sukses
+                console.log(result.message);
+            } catch (error) {
+                console.error('Error sending OTP:', error);
+                alert('Gagal mengirim OTP. Silakan coba lagi.');
             }
         },
 
+
         async verifyOtpRequest() {
-            this.loading = true;
-            this.otpError = null;
-            const otpCode = this.getOtpCode();
-
-            if(otpCode.length !== 6) {
-                this.otpError = 'Kode OTP harus 6 digit.';
-                this.loading = false;
-                return;
-            }
-
             try {
+                const otpCode = this.getOtpCode(); // gabungkan 6 input OTP
+
+                console.log("Email:", this.email, "OTP:", otpCode); // debug di console
+
                 const response = await fetch('{{ route('password.verify_otp') }}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
-                    body: JSON.stringify({ email: this.email, otp: otpCode })
+                    body: JSON.stringify({
+                        email: this.email,
+                        otp: String(otpCode)  // pastikan string
+                    })
                 });
 
-                const data = await response.json();
-                if(!response.ok) {
-                    this.otpError = data.message || 'Verifikasi gagal.';
-                    return;
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
                 }
 
-                window.location.href = data.redirect_url;
-            } catch(err) {
-                console.error(err);
-                this.otpError = 'Terjadi kesalahan saat verifikasi.';
-            } finally {
-                this.loading = false;
+                const result = await response.json();
+                alert(result.message);
+
+                if (result.success) {
+                    window.location.href = '{{ url("reset-password") }}/' + result.token + '?email=' + encodeURIComponent(this.email);
+                }
+
+
+            } catch (error) {
+                console.error('Error verifying OTP:', error);
+                alert('Gagal verifikasi OTP. Silakan coba lagi.');
             }
         }
+
     }))
 });
 </script>
